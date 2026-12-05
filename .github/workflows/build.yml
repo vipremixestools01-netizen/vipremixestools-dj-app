@@ -35,7 +35,7 @@ jobs:
       - name: Instalar dependencias
         run: npm install
       - name: Construir instalador
-        run: npm run dist
+        run: npm run dist -- --publish never
       - name: Guardar instalador
         uses: actions/upload-artifact@v4
         with:
