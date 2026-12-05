@@ -13,17 +13,26 @@ permissions:
 
 jobs:
   build:
-    name: Crear instalador (${{ matrix.os }})
+    name: Crear instalador (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
+            label: Windows
             artifact: VIPREMIXESTOOLS-DJ-Windows
             pattern: dist/*.exe
+            build_args: ""
           - os: macos-latest
-            artifact: VIPREMIXESTOOLS-DJ-Mac
+            label: Mac Intel
+            artifact: VIPREMIXESTOOLS-DJ-Mac-Intel
             pattern: dist/*.dmg
+            build_args: --mac --x64
+          - os: macos-latest
+            label: Mac Apple Silicon
+            artifact: VIPREMIXESTOOLS-DJ-Mac-Apple-Silicon
+            pattern: dist/*.dmg
+            build_args: --mac --arm64
     runs-on: ${{ matrix.os }}
     steps:
       - name: Descargar código
@@ -35,7 +44,7 @@ jobs:
       - name: Instalar dependencias
         run: npm install
       - name: Construir instalador
-        run: npm run dist -- --publish never
+        run: npm run dist -- --publish never ${{ matrix.build_args }}
       - name: Guardar instalador
         uses: actions/upload-artifact@v4
         with:
