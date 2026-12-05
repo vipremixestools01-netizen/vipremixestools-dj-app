@@ -6,6 +6,7 @@ const fs = require('fs');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const { createClient } = require('@supabase/supabase-js');
+const WebSocket = require('ws');
 const CFG = require('./config');
 
 let win, sb, settings = { downloadDir: null, alwaysOnTop: true }, settingsFile;
@@ -188,7 +189,7 @@ function createWindow() {
 app.whenReady().then(() => {
   loadSettings();
   Menu.setApplicationMenu(null);
-  sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { storage: makeStorage(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { storage: makeStorage(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, realtime: { transport: WebSocket } });
   createWindow();
   // Revisa la membresía cada 10 min: si vence, la app se bloquea sola.
   setInterval(async () => { const m = await membership().catch(() => null); if (m && m.state !== lastState) { lastState = m.state; if (m.state !== 'member') catalog = null; send('auth:changed'); } }, 10 * 60 * 1000);
