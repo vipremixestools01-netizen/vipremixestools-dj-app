@@ -1,0 +1,15 @@
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('vip', {
+  init: () => ipcRenderer.invoke('init'),
+  status: () => ipcRenderer.invoke('auth:status'),
+  login: (e, p) => ipcRenderer.invoke('auth:login', e, p),
+  logout: () => ipcRenderer.invoke('auth:logout'),
+  search: o => ipcRenderer.invoke('catalog:search', o),
+  download: id => ipcRenderer.send('dl:start', id),
+  drag: id => ipcRenderer.send('file:drag', id),
+  openFolder: () => ipcRenderer.send('app:openFolder'),
+  chooseFolder: () => ipcRenderer.invoke('app:chooseFolder'),
+  toggleTop: () => ipcRenderer.invoke('app:toggleTop'),
+  openSite: () => ipcRenderer.send('app:openSite'),
+  on: (ch, fn) => ipcRenderer.on(ch, (_e, d) => fn(d))
+});

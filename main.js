@@ -1,0 +1,198 @@
+// VIPREMIXESTOOLS DJ - app flotante SOLO PARA SOCIOS.
+// Inicia sesión con la misma cuenta de la web, verifica la membresía en Supabase y deja buscar/descargar remixes.
+const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, nativeImage, safeStorage, Menu } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
+const { createClient } = require('@supabase/supabase-js');
+const CFG = require('./config');
+
+let win, sb, settings = { downloadDir: null, alwaysOnTop: true }, settingsFile;
+let catalog = null, catalogPromise = null, byId = new Map();
+let lastState = 'out';
+
+// ---------- ajustes ----------
+function loadSettings() {
+  settingsFile = path.join(app.getPath('userData'), 'settings.json');
+  try { Object.assign(settings, JSON.parse(fs.readFileSync(settingsFile, 'utf8'))); } catch (_) {}
+  if (!settings.downloadDir) settings.downloadDir = path.join(app.getPath('music'), 'VIPREMIXESTOOLS');
+  try { fs.mkdirSync(settings.downloadDir, { recursive: true }); } catch (_) {}
+}
+function saveSettings() { try { fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2)); } catch (_) {} }
+
+// ---------- sesión guardada (cifrada con el llavero del sistema cuando está disponible) ----------
+function makeStorage() {
+  const file = path.join(app.getPath('userData'), 'session.bin');
+  let cache = {};
+  const enc = () => { try { return safeStorage.isEncryptionAvailable(); } catch (_) { return false; } };
+  try { const raw = fs.readFileSync(file); cache = JSON.parse(enc() ? safeStorage.decryptString(raw) : raw.toString('utf8')); } catch (_) { cache = {}; }
+  const save = () => { try { const t = JSON.stringify(cache); fs.writeFileSync(file, enc() ? safeStorage.encryptString(t) : Buffer.from(t)); } catch (_) {} };
+  return { getItem: k => (k in cache ? cache[k] : null), setItem: (k, v) => { cache[k] = v; save(); }, removeItem: k => { delete cache[k]; save(); } };
+}
+
+// ---------- membresía ----------
+async function membership() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return { state: 'out' };
+  const { data, error } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+  if (error || !data) return { state: 'error', email: session.user.email };
+  const active = !!data.is_admin || !!(data.membership_expires && new Date(data.membership_expires) > new Date());
+  return { state: active ? 'member' : 'nomember', email: session.user.email, name: data.username || session.user.email,
+           expires: data.membership_expires || null, admin: !!data.is_admin };
+}
+async function isMember() { try { return (await membership()).state === 'member'; } catch (_) { return false; } }
+
+// ---------- catálogo ----------
+const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,musical_key,camelot_key,version';
+async function page(from, cols) {
+  return sb.from('tracks').select(cols).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 999);
+}
+async function loadCatalog() {
+  if (catalog) return catalog;
+  if (catalogPromise) return catalogPromise;
+  catalogPromise = (async () => {
+    let cols = COLS, rows = [];
+    for (let from = 0; ; from += 1000) {
+      let r = await page(from, cols);
+      if (r.error && cols !== '*') { cols = '*'; r = await page(from, cols); }
+      if (r.error) throw new Error(r.error.message);
+      const d = Array.isArray(r.data) ? r.data : [];
+      rows = rows.concat(d);
+      if (d.length < 1000) break;
+    }
+    catalog = rows.map(t => ({
+      id: t.id, title: t.title || 'Sin título', artist: /anthonymejia/i.test(t.artist || '') ? '' : (t.artist || ''),
+      genre: t.genre || '', bpm: t.bpm ? Math.round(Number(t.bpm)) || '' : '', path: t.storage_path || '',
+      ext: String(t.ext || 'mp3').toLowerCase(), key: t.camelot_key || '', version: t.version || '', date: t.created_at || '',
+      _s: norm([t.title, t.artist, t.remixer, t.genre, t.bpm, t.musical_key, t.camelot_key, t.version].join(' '))
+    })).filter(t => t.path);
+    byId = new Map(catalog.map(t => [String(t.id), t]));
+    return catalog;
+  })();
+  try { return await catalogPromise; } finally { catalogPromise = null; }
+}
+
+// ---------- archivos ----------
+const safeName = n => String(n).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 180) || 'remix';
+const fileNameFor = t => safeName(`${t.title}${t.artist ? ' - ' + t.artist : ''}`) + '.' + t.ext;
+const targetFor = t => path.join(settings.downloadDir, fileNameFor(t));
+const isVideo = e => ['mp4', 'mov', 'm4v', 'webm'].includes(e);
+
+function labelOf(t) { return [t.bpm, t.artist, t.title].filter(Boolean).join(' - '); }
+function subOf(t) { return [t.genre, t.ext.toUpperCase(), t.key, t.version].filter(Boolean).join(' · '); }
+function toItem(t) { return { id: t.id, label: labelOf(t), sub: subOf(t), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) }; }
+
+// ---------- descargas (máx. 2 a la vez) ----------
+const queue = []; let running = 0;
+function send(ch, data) { if (win && !win.isDestroyed()) win.webContents.send(ch, data); }
+function enqueue(id) { queue.push(id); pump(); }
+function pump() {
+  while (running < 2 && queue.length) {
+    const id = queue.shift(); running++;
+    downloadOne(id).catch(e => send('dl', { id, state: 'error', error: e.message })).finally(() => { running--; pump(); });
+  }
+}
+async function downloadUrl(t, filename) {
+  if (!(await isMember())) throw new Error('Tu membresía no está activa.');
+  if (t.path.startsWith('b2/')) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Inicia sesión de nuevo.');
+    const r = await fetch(CFG.SITE + '/.netlify/functions/audio', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action: 'download', path: t.path, filename }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url) throw new Error(j.error || ('Error ' + r.status));
+    return j.url;
+  }
+  const { data, error } = await sb.storage.from(CFG.BUCKET).createSignedUrl(t.path, 120, { download: filename });
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
+}
+async function downloadOne(id) {
+  const t = byId.get(String(id)); if (!t) throw new Error('Canción no encontrada.');
+  const target = targetFor(t);
+  if (fs.existsSync(target)) { send('dl', { id, state: 'done' }); return; }
+  send('dl', { id, state: 'start' });
+  const url = await downloadUrl(t, path.basename(target));
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error('El servidor respondió ' + res.status);
+  const total = Number(res.headers.get('content-length')) || 0;
+  let got = 0, last = 0;
+  const tmp = target + '.part';
+  const src = Readable.fromWeb(res.body);
+  src.on('data', c => { got += c.length; const n = Date.now(); if (total && n - last > 150) { last = n; send('dl', { id, state: 'progress', pct: Math.round(got / total * 100) }); } });
+  try { await pipeline(src, fs.createWriteStream(tmp)); fs.renameSync(tmp, target); }
+  catch (e) { try { fs.unlinkSync(tmp); } catch (_) {} throw e; }
+  send('dl', { id, state: 'done' });
+}
+
+// ---------- IPC ----------
+ipcMain.handle('init', () => ({ dir: settings.downloadDir, onTop: win.isAlwaysOnTop(), site: CFG.SITE }));
+ipcMain.handle('auth:status', async () => { const m = await membership().catch(() => ({ state: 'error' })); lastState = m.state; return m; });
+ipcMain.handle('auth:login', async (_e, email, password) => {
+  const { error } = await sb.auth.signInWithPassword({ email: String(email || '').trim(), password: String(password || '') });
+  if (error) return { error: /invalid|credentials/i.test(error.message) ? 'Correo o contraseña incorrectos.' : error.message };
+  const m = await membership(); lastState = m.state; return m;
+});
+ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; lastState = 'out'; return { state: 'out' }; });
+
+ipcMain.handle('catalog:search', async (_e, { q, genre, sort, offset }) => {
+  if (!(await isMember())) return { denied: true };
+  const all = await loadCatalog();
+  const tokens = norm(q).split(/\s+/).filter(Boolean);
+  let list = all.filter(t => (!genre || t.genre === genre) && tokens.every(k => t._s.includes(k)));
+  if (sort === 'bpm') list = list.slice().sort((a, b) => (a.bpm || 999) - (b.bpm || 999) || a.title.localeCompare(b.title));
+  else if (sort === 'title') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
+  const off = Math.max(0, offset | 0);
+  const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off };
+  if (off === 0 && !q && !genre) {
+    const c = {}; all.forEach(t => { if (t.genre) c[t.genre] = (c[t.genre] || 0) + 1; });
+    out.genres = Object.keys(c).sort((a, b) => a.localeCompare(b));
+  }
+  return out;
+});
+ipcMain.on('dl:start', async (_e, id) => {
+  try { if (!catalog) await loadCatalog(); if (!(await isMember())) { send('auth:changed'); return; } enqueue(id); }
+  catch (e) { send('dl', { id, state: 'error', error: e.message }); }
+});
+ipcMain.on('file:drag', (e, id) => {
+  const t = byId.get(String(id)); if (!t) return;
+  const p = targetFor(t); if (!fs.existsSync(p)) return;
+  e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, 'assets', 'drag.png')) });
+});
+ipcMain.on('app:openFolder', () => shell.openPath(settings.downloadDir));
+ipcMain.handle('app:chooseFolder', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: settings.downloadDir });
+  if (!r.canceled && r.filePaths[0]) { settings.downloadDir = r.filePaths[0]; saveSettings(); }
+  return settings.downloadDir;
+});
+ipcMain.handle('app:toggleTop', () => { settings.alwaysOnTop = !win.isAlwaysOnTop(); win.setAlwaysOnTop(settings.alwaysOnTop, 'floating'); saveSettings(); return settings.alwaysOnTop; });
+ipcMain.on('app:openSite', () => shell.openExternal(CFG.SITE));
+
+// ---------- ventana ----------
+function createWindow() {
+  win = new BrowserWindow({
+    width: 400, height: 780, minWidth: 340, minHeight: 460, title: 'VIPREMIXESTOOLS DJ', backgroundColor: '#0b1220',
+    alwaysOnTop: settings.alwaysOnTop, autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true }
+  });
+  if (settings.alwaysOnTop) win.setAlwaysOnTop(true, 'floating');
+  win.loadFile(path.join(__dirname, 'renderer.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', e => e.preventDefault());
+  win.on('closed', () => { win = null; });
+}
+
+app.whenReady().then(() => {
+  loadSettings();
+  Menu.setApplicationMenu(null);
+  sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { storage: makeStorage(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  createWindow();
+  // Revisa la membresía cada 10 min: si vence, la app se bloquea sola.
+  setInterval(async () => { const m = await membership().catch(() => null); if (m && m.state !== lastState) { lastState = m.state; if (m.state !== 'member') catalog = null; send('auth:changed'); } }, 10 * 60 * 1000);
+  globalShortcut.register('CommandOrControl+Shift+Space', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send('focus-search'); });
+});
+app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', () => app.quit());

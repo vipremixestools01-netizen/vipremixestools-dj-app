@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-serif;color:#0f172a;padding:10px;user-select:none}
+.card{background:#f8fafc;border-radius:22px;height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px #0008}
+.hide{display:none!important}
+.head{display:flex;align-items:center;gap:8px;padding:16px 16px 8px}
+.logo{font-weight:800;font-size:19px;letter-spacing:-.3px;color:#0f172a}.logo b{color:#2563eb}
+.chip{background:#e8eefc;color:#64748b;border-radius:99px;padding:3px 9px;font-size:10px;white-space:nowrap}
+.sp{flex:1}
+.pin{width:34px;height:34px;border-radius:10px;border:0;background:#cbd5e1;color:#fff;font-size:15px;cursor:pointer}
+.pin.on{background:#2563eb}
+.tools{display:flex;gap:6px;padding:4px 14px 8px}
+.tools input,.tools select{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 10px;font-size:12px;color:#0f172a;outline:none;min-width:0}
+.tools input{flex:1}.tools input:focus,.tools select:focus{border-color:#2563eb}
+.tools select{max-width:112px}
+#list{flex:1;overflow-y:auto;padding:2px 12px 8px}
+.row{display:flex;align-items:center;gap:11px;background:#fff;border-radius:16px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 3px #0f172a12}
+.row.dl{cursor:grab}
+.ic{flex:none;width:34px;height:34px;border-radius:10px;background:#2563eb;color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
+.tx{flex:1;min-width:0}
+.tt{font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb{font-size:9.5px;color:#94a3b8;letter-spacing:.4px;text-transform:uppercase;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{flex:none;border:0;border-radius:99px;padding:8px 13px;font-size:11px;font-weight:700;cursor:pointer;background:#e8eefc;color:#2563eb;min-width:86px}
+.btn:hover{background:#dbe5fb}
+.btn.busy{background:#fef3c7;color:#b45309;cursor:default}
+.btn.ok{background:#22c55e;color:#fff}
+.btn.err{background:#fee2e2;color:#dc2626}
+.msg{padding:26px 18px;text-align:center;color:#94a3b8;font-size:12px}
+.foot{display:flex;align-items:center;gap:10px;padding:10px 18px 14px;font-size:11.5px}
+.foot a{cursor:pointer;font-weight:600}
+.out{color:#dc2626}.files{color:#475569}
+.who{flex:1;text-align:center;color:#94a3b8;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 26px;gap:10px}
+.center h2{margin:0 0 2px;font-size:17px}
+.center p{margin:0 0 6px;color:#64748b;font-size:12px;line-height:1.45}
+.center input{border:1px solid #e2e8f0;background:#fff;border-radius:12px;padding:11px 12px;font-size:13px;outline:none;user-select:text}
+.center input:focus{border-color:#2563eb}
+.primary{border:0;border-radius:12px;padding:12px;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
+.ghost{border:0;background:none;color:#2563eb;font-size:12px;cursor:pointer;padding:4px}
+.error{color:#dc2626;font-size:12px;min-height:16px}
+</style></head><body>
+<div class="card">
+
+  <!-- Inicio de sesión -->
+  <div id="vLogin" class="hide" style="display:flex;flex-direction:column;flex:1">
+    <div class="head"><div class="logo">VIP<b>REMIXES</b>TOOLS</div></div>
+    <div class="center">
+      <h2>Acceso para socios</h2>
+      <p>Entra con la misma cuenta de vipremixestools.com. Solo funciona con membresía activa.</p>
+      <input id="em" type="email" placeholder="Correo" autocomplete="username">
+      <input id="pw" type="password" placeholder="Contraseña" autocomplete="current-password">
+      <div id="lerr" class="error"></div>
+      <button id="go" class="primary">Entrar</button>
+      <button class="ghost" id="reg">¿No tienes cuenta o se te olvidó la contraseña? Abre la web</button>
+    </div>
+  </div>
+
+  <!-- Sin membresía -->
+  <div id="vGate" class="hide" style="display:flex;flex-direction:column;flex:1">
+    <div class="head"><div class="logo">VIP<b>REMIXES</b>TOOLS</div></div>
+    <div class="center">
+      <h2>Necesitas una membresía activa</h2>
+      <p id="gmsg">Esta app es solo para socios. Activa o renueva tu membresía en la web y vuelve a entrar.</p>
+      <button id="plans" class="primary">Ver membresías</button>
+      <button id="recheck" class="ghost">Ya pagué, comprobar de nuevo</button>
+      <button id="gout" class="ghost" style="color:#dc2626">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <!-- App -->
+  <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <div class="head"><div class="logo">VIP<b>REMIXES</b></div><span class="chip" id="cnt">…</span><span class="sp"></span><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Buscar artista, título, BPM, género…" autocomplete="off">
+      <select id="g"><option value="">Géneros</option></select>
+      <select id="s"><option value="recent">Recientes</option><option value="bpm">BPM</option><option value="title">A-Z</option></select>
+    </div>
+    <div id="list"></div>
+    <div class="foot"><a class="out" id="out">Log Out</a><span class="who" id="who"></span><a class="files" id="cfg" title="Cambiar carpeta">⚙</a><a class="files" id="files">Files</a></div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let st={q:'',genre:'',sort:'recent',offset:0,total:0,loading:false};
+const rows=new Map();
+
+function show(v){['vLogin','vGate','vMain'].forEach(x=>$(x).classList.toggle('hide',x!==v));}
+async function route(m){
+  m=m||await vip.status();
+  if(m.state==='member'){show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);reset();}
+  else if(m.state==='nomember'){show('vGate');$('gmsg').textContent='Tu cuenta ('+m.email+') no tiene membresía activa. Esta app es solo para socios.';}
+  else if(m.state==='error'){show('vGate');$('gmsg').textContent='No se pudo verificar tu membresía. Revisa tu conexión e inténtalo de nuevo.';}
+  else show('vLogin');
+}
+
+// ---- login ----
+async function doLogin(){
+  $('lerr').textContent='';$('go').disabled=true;$('go').textContent='Entrando…';
+  const r=await vip.login($('em').value,$('pw').value);
+  $('go').disabled=false;$('go').textContent='Entrar';
+  if(r.error){$('lerr').textContent=r.error;return;}
+  $('pw').value='';route(r);
+}
+$('go').onclick=doLogin;$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+$('reg').onclick=()=>vip.openSite();$('plans').onclick=()=>vip.openSite();
+$('recheck').onclick=()=>route();
+const logout=async()=>{await vip.logout();route({state:'out'});};
+$('gout').onclick=logout;$('out').onclick=logout;
+
+// ---- lista ----
+function row(it){
+  const r=document.createElement('div');r.className='row'+(it.downloaded?' dl':'');
+  const ic=document.createElement('div');ic.className='ic';ic.textContent=it.video?'▶':'♪';
+  const tx=document.createElement('div');tx.className='tx';
+  const tt=document.createElement('div');tt.className='tt';tt.textContent=it.label;tt.title=it.label;
+  const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
+  tx.append(tt,sb);
+  const b=document.createElement('button');b.className='btn';
+  r.append(ic,tx,b);
+  r._it=it;r._btn=b;paint(r,it.downloaded?{state:'done'}:{state:'idle'});
+  r.draggable=true;
+  r.addEventListener('dragstart',e=>{e.preventDefault();if(r._it.downloaded)vip.drag(r._it.id);});
+  b.onclick=()=>{if(r._it.downloaded||r._busy)return;r._busy=true;paint(r,{state:'start'});vip.download(r._it.id);};
+  rows.set(String(it.id),r);return r;
+}
+function paint(r,d){
+  const b=r._btn;b.className='btn';
+  if(d.state==='idle'){b.textContent='Descargar';r._busy=false;}
+  else if(d.state==='start'||d.state==='progress'){b.classList.add('busy');b.textContent=d.pct!=null?d.pct+'%':'Descargando…';}
+  else if(d.state==='done'){b.classList.add('ok');b.textContent='Descargado';r._it.downloaded=true;r._busy=false;r.classList.add('dl');b.title='Arrastra la fila a tu software DJ';}
+  else if(d.state==='error'){b.classList.add('err');b.textContent='Reintentar';b.title=d.error||'';r._busy=false;}
+}
+vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
+vip.on('auth:changed',()=>route());
+vip.on('focus-search',()=>{if(!$('vMain').classList.contains('hide')){$('q').focus();$('q').select();}});
+
+async function load(append){
+  if(st.loading)return;st.loading=true;
+  const r=await vip.search({q:st.q,genre:st.genre,sort:st.sort,offset:append?st.offset:0}).catch(()=>({error:1}));
+  st.loading=false;
+  if(r.denied){route();return;}
+  const list=$('list');
+  if(r.error){list.innerHTML='<div class="msg">No se pudo cargar el catálogo. Revisa tu conexión.</div>';$('cnt').textContent='—';return;}
+  if(!append){list.innerHTML='';rows.clear();list.scrollTop=0;}
+  if(r.genres&&$('g').options.length<=1)r.genres.forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;$('g').appendChild(o);});
+  r.items.forEach(it=>list.appendChild(row(it)));
+  st.offset=r.offset+r.items.length;st.total=r.total;
+  $('cnt').textContent=r.total+' remixes';
+  if(!r.total)list.innerHTML='<div class="msg">Sin resultados.</div>';
+}
+function reset(){st.offset=0;load(false);}
+let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
+$('g').onchange=()=>{st.genre=$('g').value;reset();};
+$('s').onchange=()=>{st.sort=$('s').value;reset();};
+$('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200&&st.offset<st.total)load(true);});
+
+// ---- barra inferior ----
+$('files').onclick=()=>vip.openFolder();
+$('cfg').onclick=async()=>{await vip.chooseFolder();reset();};
+$('pin').onclick=async()=>{$('pin').classList.toggle('on',await vip.toggleTop());};
+vip.init().then(i=>{$('pin').classList.toggle('on',i.onTop);route();});
+</script></body></html>

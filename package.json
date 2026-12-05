@@ -1,0 +1,25 @@
+{
+  "name": "vipremixestools-dj",
+  "version": "2.0.0",
+  "description": "VIPREMIXESTOOLS DJ - buscador flotante de remixes para socios, para usar junto a Serato, VirtualDJ y rekordbox",
+  "main": "main.js",
+  "author": "VIPREMIXESTOOLS",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.57.4"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.vipremixestools.dj",
+    "productName": "VIPREMIXESTOOLS DJ",
+    "files": ["main.js", "preload.js", "config.js", "renderer.html", "assets/**"],
+    "win": { "target": "nsis", "icon": "assets/icon.png" },
+    "mac": { "target": "dmg", "icon": "assets/icon.png", "category": "public.app-category.music" }
+  }
+}
