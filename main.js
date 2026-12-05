@@ -133,7 +133,7 @@ async function downloadOne(id) {
 ipcMain.handle('init', () => ({ dir: settings.downloadDir, onTop: win.isAlwaysOnTop(), site: CFG.SITE }));
 ipcMain.handle('auth:status', async () => { const m = await membership().catch(() => ({ state: 'error' })); lastState = m.state; return m; });
 ipcMain.handle('auth:login', async (_e, email, password) => {
-  const { error } = await sb.auth.signInWithPassword({ email: String(email || '').trim(), password: String(password || '') });
+  const { error } = await sb.auth.signInWithPassword({ email: String(email || '').trim().toLowerCase(), password: String(password || '') });
   if (error) return { error: /invalid|credentials/i.test(error.message) ? 'Correo o contraseña incorrectos.' : error.message };
   const m = await membership(); lastState = m.state; return m;
 });
