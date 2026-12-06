@@ -149,8 +149,10 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre }) =>
     (!genre || norm(t.genre) === norm(genre)) &&
     tokens.every(k => t._s.includes(k))
   );
+  const genreModeRows = all.filter(t => mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true);
+  const genres = [...new Set(genreModeRows.map(t => String(t.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off, genres };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
