@@ -60,7 +60,7 @@ jobs:
           retention-days: 30
   release:
     name: Publicar Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -71,8 +71,8 @@ jobs:
       - name: Publicar instaladores oficiales
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
         run: |
           set -e
           test -n "$(find release-files -type f | head -1)"
-          gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes
+          gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
