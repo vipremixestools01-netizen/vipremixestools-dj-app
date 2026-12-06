@@ -31,7 +31,7 @@ jobs:
           - os: macos-latest
             label: Mac Apple Silicon
             artifact: VIPREMIXESTOOLS-DJ-Mac-Apple-Silicon
-            pattern: dist/*.pkg
+            pattern: dist/*.zip
             build_args: --mac --arm64
     runs-on: ${{ matrix.os }}
     steps:
