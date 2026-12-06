@@ -26,7 +26,7 @@ jobs:
           - os: macos-latest
             label: Mac Intel
             artifact: VIPREMIXESTOOLS-DJ-Mac-Intel
-            pattern: dist/*.dmg
+            pattern: dist/*.pkg
             build_args: --mac --x64
           - os: macos-latest
             label: Mac Apple Silicon
