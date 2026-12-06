@@ -44,12 +44,6 @@ jobs:
       - name: Instalar dependencias
         run: npm install
       - name: Construir instalador
-        env:
-          CSC_LINK: ${{ secrets.MAC_CERTIFICATE_P12 }}
-          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: npm run dist -- --publish never ${{ matrix.build_args }}
       - name: Guardar instalador
         uses: actions/upload-artifact@v4
