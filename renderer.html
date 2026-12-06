@@ -177,9 +177,6 @@ async function load(append){
 }
 function reset(){st.offset=0;load(false);}
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
-$('g').onchange=()=>{st.genre=$('g').value;reset();};
-$('type').onchange=()=>{st.type=$('type').value;reset();};
-$('s').onchange=()=>{st.sort=$('s').value;reset();};
 $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200&&st.offset<st.total)load(true);});
 
 // ---- barra inferior ----
