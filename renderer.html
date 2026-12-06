@@ -13,10 +13,11 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .sp{flex:1}
 .pin{width:34px;height:34px;border-radius:10px;border:0;background:#cbd5e1;color:#fff;font-size:15px;cursor:pointer}
 .pin.on{background:#2563eb}
-.tools{display:flex;gap:6px;padding:4px 14px 8px}
-.tools input,.tools select{border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:8px 10px;font-size:12px;color:#0f172a;outline:none;min-width:0}
-.tools input{flex:1}.tools input:focus,.tools select:focus{border-color:#2563eb}
-.tools select{max-width:112px}
+.tools{display:flex;gap:7px;padding:4px 14px 8px;align-items:center}
+.tools input{flex:1;width:100%;border:1px solid #e2e8f0;background:#fff;border-radius:10px;padding:10px 12px;font-size:12px;color:#0f172a;outline:none;min-width:0}
+.tools input:focus{border-color:#2563eb}
+.kind{border:1px solid #dbe3ef;background:#fff;color:#64748b;border-radius:10px;padding:9px 11px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
+.kind.on{background:#2563eb;color:#fff;border-color:#2563eb}
 #list{flex:1;overflow-y:auto;padding:2px 12px 8px}
 .row{display:flex;align-items:center;gap:11px;background:#fff;border-radius:16px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 3px #0f172a12}
 .row.dl{cursor:grab}
@@ -91,10 +92,8 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
   <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
-      <input id="q" type="search" placeholder="Buscar artista, título, BPM, género…" autocomplete="off">
-      <select id="g"><option value="">Géneros</option></select>
-      <select id="type"><option value="">Tipo de remix</option></select>
-      <select id="s"><option value="recent">Recientes</option><option value="bpm">BPM</option><option value="title">A-Z</option></select>
+      <input id="q" type="search" placeholder="Buscar artista, título, BPM…" autocomplete="off">
+      <button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
     </div>
     <div id="list"></div>
     <div class="foot"><a class="out" id="out">Log Out</a><span class="who" id="who"></span><a class="files" id="cfg" title="Cambiar carpeta">⚙</a><a class="files" id="files">Files</a></div>
@@ -102,13 +101,13 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let st={q:'',genre:'',type:'',sort:'recent',offset:0,total:0,loading:false};
+let st={q:'',type:'',offset:0,total:0,loading:false};
 const rows=new Map();
 let selectedMode=null;
 
 function show(v){['vLanding','vLogin','vGate','vMain'].forEach(x=>$(x).classList.toggle('hide',x!==v));}
 function modeLabel(){return selectedMode==='video'?'VIDEO':'AUDIO';}
-function chooseMode(mode){selectedMode=mode;st.q='';st.genre='';st.type='';st.sort='recent';$('q').value='';$('g').value='';$('type').value='';$('s').value='recent';while($('g').options.length>1)$('g').remove(1);$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();route();}
+function chooseMode(mode){selectedMode=mode;st.q='';st.type='';$('q').value='';setType('');$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();route();}
 function backToModes(){selectedMode=null;show('vLanding');}
 async function route(m){
   m=m||await vip.status();
@@ -161,16 +160,16 @@ vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
 vip.on('auth:changed',()=>route());
 vip.on('focus-search',()=>{if(!$('vMain').classList.contains('hide')){$('q').focus();$('q').select();}});
 
+function setType(type){st.type=type;$('dirty').classList.toggle('on',type==='dirty');$('clean').classList.toggle('on',type==='clean');}
+$('dirty').onclick=()=>{setType(st.type==='dirty'?'':'dirty');reset();};$('clean').onclick=()=>{setType(st.type==='clean'?'':'clean');reset();};
 async function load(append){
   if(st.loading)return;st.loading=true;
-  const r=await vip.search({q:st.q,genre:st.genre,type:st.type,sort:st.sort,mode:selectedMode,offset:append?st.offset:0}).catch(()=>({error:1}));
+  const r=await vip.search({q:st.q,type:st.type,mode:selectedMode,offset:append?st.offset:0}).catch(()=>({error:1}));
   st.loading=false;
   if(r.denied){route();return;}
   const list=$('list');
   if(r.error){list.innerHTML='<div class="msg">No se pudo cargar el catálogo. Revisa tu conexión.</div>';$('cnt').textContent='—';return;}
   if(!append){list.innerHTML='';rows.clear();list.scrollTop=0;}
-  if(r.genres&&$('g').options.length<=1)r.genres.forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;$('g').appendChild(o);});
-  if(r.types){const selected=st.type;const sel=$('type');sel.innerHTML='<option value="">Todos los tipos</option>';r.types.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);});sel.value=selected;}
   r.items.forEach(it=>list.appendChild(row(it)));
   st.offset=r.offset+r.items.length;st.total=r.total;
   $('cnt').textContent=r.total+(selectedMode==='video'?' videos':' remixes');
