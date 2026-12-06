@@ -153,7 +153,8 @@ ipcMain.handle('catalog:search', async (_e, { q, genre, sort, offset, mode, type
   else if (sort === 'title') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
   const off = Math.max(0, offset | 0);
   const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off };
-  if (off === 0) out.types = [...new Set(all.map(t => String(t.version || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));\n  if (off === 0 && !q && !genre) {
+  if (off === 0) out.types = [...new Set(all.map(t => String(t.version || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (off === 0 && !q && !genre) {
     const c = {}; list.forEach(t => { if (t.genre) c[t.genre] = (c[t.genre] || 0) + 1; });
     out.genres = Object.keys(c).sort((a, b) => a.localeCompare(b));
   }
