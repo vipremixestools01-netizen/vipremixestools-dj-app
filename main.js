@@ -139,13 +139,13 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
 });
 ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; lastState = 'out'; return { state: 'out' }; });
 
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type }) => {
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre }) => {
   if (!(await isMember())) return { denied: true };
   const all = await loadCatalog();
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
-    (!type || norm(t.version).includes(norm(type))) &&
+    (!type || norm(t.version).includes(norm(type))) &&\n    (!genre || norm(t.genre) === norm(genre)) &&
     tokens.every(k => t._s.includes(k))
   );
   const off = Math.max(0, offset | 0);
