@@ -1,0 +1,9 @@
+VIPREMIXESTOOLS DJ — PRIMER USO EN macOS
+
+1. Arrastra VIPREMIXESTOOLS DJ.app a Aplicaciones.
+2. En Aplicaciones, intenta abrir la app.
+3. Si macOS la bloquea, ve a Ajustes del Sistema > Privacidad y seguridad.
+4. Busca el aviso de VIPREMIXESTOOLS DJ y pulsa “Abrir igualmente”. Puede solicitar la contraseña del Mac.
+5. Confirma “Abrir”.
+
+IMPORTANTE: “Abrir igualmente” puede aparecer después del primer intento de apertura. Permite únicamente la copia oficial descargada de VIPREMIXESTOOLS. Esta guía no desactiva Gatekeeper ni evita las comprobaciones de Apple. Para evitar este aviso, la app debe firmarse y notarizarse con credenciales de desarrollador Apple.
