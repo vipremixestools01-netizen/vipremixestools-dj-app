@@ -2,40 +2,14 @@
   <defs>
     <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#3183f6"/>
-      <stop offset=".52" stop-color="#0754d8"/>
-      <stop offset="1" stop-color="#102f9d"/>
+      <stop offset="1" stop-color="#1749c5"/>
     </linearGradient>
-    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".16" stop-color="#aeb8c4"/>
-      <stop offset=".30" stop-color="#ffffff"/>
-      <stop offset=".48" stop-color="#737f8e"/>
-      <stop offset=".66" stop-color="#f8fbff"/>
-      <stop offset=".82" stop-color="#9ca8b6"/>
-      <stop offset="1" stop-color="#ffffff"/>
-    </linearGradient>
-    <linearGradient id="blueMetal" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d8f8ff"/>
-      <stop offset=".18" stop-color="#5fe5ff"/>
-      <stop offset=".38" stop-color="#078de9"/>
-      <stop offset=".55" stop-color="#e0fbff"/>
-      <stop offset=".73" stop-color="#168bdc"/>
-      <stop offset="1" stop-color="#7ceaff"/>
-    </linearGradient>
-    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="12"/>
-      <feOffset dy="15"/>
-      <feComponentTransfer><feFuncA type="linear" slope=".55"/></feComponentTransfer>
-      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
   <rect width="1024" height="1024" rx="190" fill="url(#background)"/>
-  <rect x="34" y="34" width="956" height="956" rx="160" fill="none" stroke="#c8e6ff" stroke-opacity=".72" stroke-width="18"/>
-  <path d="M90 220 Q512 70 934 220" fill="none" stroke="#ffffff" stroke-opacity=".12" stroke-width="20"/>
-  <g font-family="Arial, Helvetica, sans-serif" font-size="470" font-weight="900" filter="url(#shadow)" stroke-linejoin="round">
-    <text x="78" y="680" fill="url(#silver)" stroke="#536171" stroke-width="8" paint-order="stroke fill">V</text>
-    <text x="394" y="680" fill="url(#blueMetal)" stroke="#064b9a" stroke-width="8" paint-order="stroke fill">i</text>
-    <text x="535" y="680" fill="url(#silver)" stroke="#536171" stroke-width="8" paint-order="stroke fill">P</text>
+  <rect x="34" y="34" width="956" height="956" rx="160" fill="none" stroke="#bfdbfe" stroke-opacity=".6" stroke-width="18"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="470" font-weight="900">
+    <text x="78" y="680" fill="#ffffff">V</text>
+    <text x="394" y="680" fill="#60d5ff">i</text>
+    <text x="535" y="680" fill="#ffffff">P</text>
   </g>
-  <path d="M245 430 L286 575 M650 430 L690 575" stroke="#ffffff" stroke-opacity=".32" stroke-width="12" stroke-linecap="round"/>
 </svg>
