@@ -102,7 +102,8 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let st={q:'',type:'',genre:'',offset:0,total:0,loading:false};
+let st={q:'',type:'',genre:'',offset:0,total:0};
+let searchRequest=0, appendLoading=false;
 const rows=new Map();
 let selectedMode=null;
 
@@ -164,9 +165,14 @@ vip.on('focus-search',()=>{if(!$('vMain').classList.contains('hide')){$('q').foc
 function setType(type){st.type=type;$('dirty').classList.toggle('on',type==='dirty');$('clean').classList.toggle('on',type==='clean');}
 $('dirty').onclick=()=>{setType(st.type==='dirty'?'':'dirty');reset();};$('clean').onclick=()=>{setType(st.type==='clean'?'':'clean');reset();};
 async function load(append){
-  if(st.loading)return;st.loading=true;
-  const r=await vip.search({q:st.q,type:st.type,genre:st.genre,mode:selectedMode,offset:append?st.offset:0}).catch(()=>({error:1}));
-  st.loading=false;
+  if(append&&(appendLoading||st.offset>=st.total))return;
+  const request=++searchRequest;
+  if(append)appendLoading=true;else appendLoading=false;
+  const query={q:st.q,type:st.type,genre:st.genre,mode:selectedMode,offset:append?st.offset:0};
+  const r=await vip.search(query).catch(()=>({error:1}));
+  // Ignora respuestas antiguas: al cambiar CLEAN/DIRTY o género gana siempre el último filtro elegido.
+  if(request!==searchRequest)return;
+  if(append)appendLoading=false;
   if(r.denied){route();return;}
   const list=$('list');
   if(r.error){list.innerHTML='<div class="msg">No se pudo cargar el catálogo. Revisa tu conexión.</div>';$('cnt').textContent='—';return;}
