@@ -1,42 +1,36 @@
 name: Crear instaladores
-
 on:
   push:
-    branches:
-      - main
-    tags:
-      - "v*"
+    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
-
 permissions:
   contents: write
-
 jobs:
   build:
-    name: Crear instalador (${{ matrix.label }})
+    name: Construir (${{ matrix.label }})
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            label: Windows
-            artifact: VIPREMIXESTOOLS-DJ-Windows
-            pattern: dist/*.exe
-            build_args: ""
+            label: Windows x64
+            artifact: VIPREMIXESTOOLS-DJ-Windows-x64
+            output: VIPREMIXESTOOLS-DJ-Windows-x64.exe
+            build_args: --win --x64
           - os: macos-latest
-            label: Mac Intel
-            artifact: VIPREMIXESTOOLS-DJ-Mac-Intel
-            pattern: dist/*.pkg
+            label: macOS Intel
+            artifact: VIPREMIXESTOOLS-DJ-macOS-Intel
+            output: VIPREMIXESTOOLS-DJ-macOS-Intel.pkg
             build_args: --mac --x64
           - os: macos-latest
-            label: Mac Apple Silicon
-            artifact: VIPREMIXESTOOLS-DJ-Mac-Apple-Silicon
-            pattern: dist/*.pkg
+            label: macOS Apple Silicon
+            artifact: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon
+            output: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon.pkg
             build_args: --mac --arm64
     runs-on: ${{ matrix.os }}
     steps:
-      - name: Descargar código
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
@@ -49,27 +43,36 @@ jobs:
           node scripts/generate-icons.js
       - name: Construir instalador
         run: npm run dist -- --publish never ${{ matrix.build_args }}
-      - name: Guardar instalador
+      - name: Normalizar nombre del paquete
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          files=(dist/*.exe dist/*.pkg)
+          if [ "${#files[@]}" -eq 0 ]; then echo "No se generó instalador"; exit 1; fi
+          mv "${files[0]}" "dist/${{ matrix.output }}"
+      - name: Subir instalador
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: ${{ matrix.pattern }}
+          path: dist/${{ matrix.output }}
           if-no-files-found: error
           retention-days: 30
-
   release:
     name: Publicar Release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar instaladores
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           path: release-files
           merge-multiple: true
-      - name: Publicar en GitHub Releases
+      - name: Publicar instaladores oficiales
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes
+        run: |
+          set -e
+          test -n "$(find release-files -type f | head -1)"
+          gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes
