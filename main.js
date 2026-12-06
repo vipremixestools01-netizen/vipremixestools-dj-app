@@ -46,7 +46,7 @@ async function isMember() { try { return (await membership()).state === 'member'
 
 // ---------- catálogo ----------
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,musical_key,camelot_key,version';
+const COLS = '*';
 async function page(from, cols) {
   return sb.from('tracks').select(cols).order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 999);
 }
@@ -66,7 +66,7 @@ async function loadCatalog() {
     catalog = rows.map(t => ({
       id: t.id, title: t.title || 'Sin título', artist: /anthonymejia/i.test(t.artist || '') ? '' : (t.artist || ''),
       genre: t.genre || '', bpm: t.bpm ? Math.round(Number(t.bpm)) || '' : '', path: t.storage_path || '',
-      ext: String(t.ext || 'mp3').toLowerCase().replace(/^\./,''), key: t.camelot_key || '', version: t.version || '', date: t.created_at || '',
+      ext: String(t.ext || 'mp3').toLowerCase().replace(/^\./,''), key: t.camelot_key || '', version: [t.version,t.remix_type,t.edit_type,t.type].filter(Boolean).join(' '), remix_type:t.remix_type||'', edit_type:t.edit_type||'', type:t.type||'', date: t.created_at || '',
       _s: norm([t.title, t.artist, t.remixer, t.genre, t.bpm, t.musical_key, t.camelot_key, t.version].join(' '))
     })).filter(t => t.path);
     byId = new Map(catalog.map(t => [String(t.id), t]));
