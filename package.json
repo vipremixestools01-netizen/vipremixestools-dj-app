@@ -28,11 +28,11 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "assets/icon.svg"
+      "icon": "assets/icon.ico"
     },
     "mac": {
       "target": "dmg",
-      "icon": "assets/icon.svg",
+      "icon": "assets/icon.icns",
       "category": "public.app-category.music",
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
