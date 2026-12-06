@@ -82,9 +82,9 @@ const targetFor = t => path.join(settings.downloadDir, fileNameFor(t));
 const isVideo = e => ['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv'].includes(String(e || '').toLowerCase().replace(/^\./,''));
 
 function editTypeOf(t) {
-  const v = norm(t.version || t.remix_type || t.edit_type || t.type || '');
-  // "Intro Clean" cuenta como CLEAN; "Intro Dirty" cuenta como DIRTY.
-  // Evita que una etiqueta DIRTY termine entrando también en CLEAN.
+  // Clasifica usando todos los campos donde el catálogo/web puede guardar la etiqueta.
+  const fields = [t.version,t.remix_type,t.edit_type,t.type,t.title,t.remixer,t.portal,t.storage_path,t.filename,t.file_name,t.tags];
+  const v = norm(fields.filter(Boolean).map(x => Array.isArray(x) ? x.join(' ') : String(x)).join(' '));
   if (/(^|[^a-z])dirty([^a-z]|$)/.test(v)) return 'dirty';
   if (/(^|[^a-z])clean([^a-z]|$)/.test(v)) return 'clean';
   return '';
