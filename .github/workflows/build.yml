@@ -64,8 +64,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar instaladores
-        uses: actions/checkout@v4
-      - name: Descargar instaladores
         uses: actions/download-artifact@v4
         with:
           path: release-files
