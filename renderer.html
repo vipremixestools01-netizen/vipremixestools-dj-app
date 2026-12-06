@@ -8,7 +8,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .card{background:#f8fafc;border-radius:22px;height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px #0008}
 .hide{display:none!important}
 .head{display:flex;align-items:center;gap:8px;padding:16px 16px 8px}
-.logo{font-weight:800;font-size:19px;letter-spacing:-.3px;color:#0f172a}.logo b{color:#2563eb}
+.logo{font-weight:900;font-size:17px;letter-spacing:-.35px;color:#fff}.logo b{color:#e34b4b}.logo em{font-style:normal;color:#fff}.logo small{font-size:9px;letter-spacing:1.4px;color:#94a3b8;margin-left:5px}
 .chip{background:#e8eefc;color:#64748b;border-radius:99px;padding:3px 9px;font-size:10px;white-space:nowrap}
 .sp{flex:1}
 .pin{width:34px;height:34px;border-radius:10px;border:0;background:#cbd5e1;color:#fff;font-size:15px;cursor:pointer}
@@ -42,7 +42,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .primary{border:0;border-radius:12px;padding:12px;background:#2563eb;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
 .ghost{border:0;background:none;color:#2563eb;font-size:12px;cursor:pointer;padding:4px}
 .error{color:#dc2626;font-size:12px;min-height:16px}
-.modeBtn{display:flex;align-items:center;gap:16px;width:100%;border:0;border-radius:16px;padding:18px 20px;margin:7px 0;color:#fff;text-align:left;cursor:pointer;box-shadow:0 8px 24px #0005}
+.modeBtn{display:flex;align-items:center;gap:16px;width:100%;border:1px solid #ffffff24;border-radius:16px;padding:18px 20px;margin:7px 0;color:#fff;text-align:left;cursor:pointer;box-shadow:0 8px 24px #0005;transition:transform .15s,filter .15s}.modeBtn:hover{transform:translateY(-2px);filter:brightness(1.12)}
 .modeBtn b{display:block;font-size:17px;letter-spacing:1px}.modeBtn small{display:block;font-size:10px;color:#dbeafe;margin-top:4px}
 .modeTag{font-size:10px;font-weight:800;color:#fff;background:#1e40af;border-radius:99px;padding:5px 9px}
 .head .switchMode{border:0;background:#e2e8f0;color:#334155;border-radius:9px;padding:7px 9px;font-size:10px;font-weight:700;cursor:pointer}
@@ -50,20 +50,20 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 <div class="card">
   <div id="vLanding" style="display:flex;flex-direction:column;flex:1;justify-content:center;padding:28px;background:radial-gradient(ellipse at 75% 20%,#173b78 0%,#08152d 48%,#050914 100%);color:#fff">
     <div style="text-align:center;margin-bottom:34px">
-      <div style="font-size:25px;font-weight:900;letter-spacing:-.7px">VIP<span style="color:#e34b4b">REMIXES</span>TOOLS</div>
+      <div style="display:flex;justify-content:center;align-items:baseline;gap:0;font-size:29px;font-weight:900;letter-spacing:-1px"><span style="color:#e34b4b">VIP</span><span style="color:#fff">REMIXESTOOLS</span></div><div style="font-size:10px;letter-spacing:4px;color:#e34b4b;font-weight:800;margin-top:4px">DJ</div>
       <div style="font-size:10px;letter-spacing:3px;color:#a9bddf;margin-top:7px">AUDIO &amp; VIDEO REMIXES PARA DJS</div>
       <div style="font-size:27px;font-weight:900;line-height:1.1;margin-top:34px">¿QUÉ DESEAS<br>DESCARGAR HOY?</div>
       <div style="color:#a9bddf;font-size:12px;margin-top:10px">Selecciona tu catálogo para continuar</div>
     </div>
-    <button id="chooseVideo" class="modeBtn" style="background:linear-gradient(135deg,#2563eb,#173b9b)"><span style="font-size:30px">▶</span><span><b>VIDEOS</b><small>Videoclips y video remixes</small></span><span style="margin-left:auto">›</span></button>
-    <button id="chooseAudio" class="modeBtn" style="background:linear-gradient(135deg,#b91c1c,#7f1d1d)"><span style="font-size:30px">♫</span><span><b>AUDIOS</b><small>Remixes y canciones para DJ</small></span><span style="margin-left:auto">›</span></button>
+    <button id="chooseVideo" class="modeBtn" style="background:linear-gradient(135deg,#263344,#111827)"><span style="font-size:30px">▶</span><span><b>VIDEOS</b><small>Videoclips y video remixes</small></span><span style="margin-left:auto">›</span></button>
+    <button id="chooseAudio" class="modeBtn" style="background:linear-gradient(135deg,#c62832,#650d16)"><span style="font-size:30px">♫</span><span><b>AUDIOS</b><small>Remixes y canciones para DJ</small></span><span style="margin-left:auto">›</span></button>
     <div style="text-align:center;color:#7186a8;font-size:10px;margin-top:28px">INICIA SESIÓN CON TU CUENTA DE VIPREMIXESTOOLS</div>
   </div>
 
 
   <!-- Inicio de sesión -->
   <div id="vLogin" class="hide" style="display:flex;flex-direction:column;flex:1">
-    <div class="head"><div class="logo">VIP<b>REMIXES</b>TOOLS</div><span class="sp"></span><span class="modeTag" id="loginMode">AUDIO</span><button class="switchMode" id="loginBack">CAMBIAR</button></div>
+    <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="sp"></span><span class="modeTag" id="loginMode">AUDIO</span><button class="switchMode" id="loginBack">CAMBIAR</button></div>
     <div class="center">
       <h2>Acceso para socios</h2>
       <p>Entra con la misma cuenta de vipremixestools.com. Solo funciona con membresía activa.</p>
@@ -89,7 +89,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 
   <!-- App -->
   <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
-    <div class="head"><div class="logo">VIP<b>REMIXES</b></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
+    <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Buscar artista, título, BPM, género…" autocomplete="off">
       <select id="g"><option value="">Géneros</option></select>
