@@ -184,7 +184,7 @@ ipcMain.on('app:openSite', () => shell.openExternal(CFG.SITE));
 // ---------- ventana ----------
 function createWindow() {
   win = new BrowserWindow({
-    width: 1288, height: 1564, minWidth: 1288, minHeight: 1564, title: 'VIPREMIXESTOOLS DJ', backgroundColor: '#0b1220',
+    width: 430, height: 932, minWidth: 390, minHeight: 700, title: 'VIPREMIXESTOOLS DJ', backgroundColor: '#0b1220',
     alwaysOnTop: settings.alwaysOnTop, autoHideMenuBar: true,
     ...(process.platform === 'win32' ? { titleBarStyle: 'hidden', titleBarOverlay: { color: '#0b1220', symbolColor: '#ffffff', height: 36 } } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true }
