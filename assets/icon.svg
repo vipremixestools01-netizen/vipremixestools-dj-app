@@ -7,7 +7,7 @@
   </defs>
   <rect width="1024" height="1024" rx="190" fill="url(#background)"/>
   <rect x="34" y="34" width="956" height="956" rx="160" fill="none" stroke="#bfdbfe" stroke-opacity=".6" stroke-width="18"/>
-  <g font-family="Arial, Helvetica, sans-serif" font-size="470" font-weight="900">
+  <g transform="translate(48 0)" font-family="Arial, Helvetica, sans-serif" font-size="470" font-weight="900">
     <text x="78" y="680" fill="#ffffff">V</text>
     <text x="394" y="680" fill="#60d5ff">i</text>
     <text x="535" y="680" fill="#ffffff">P</text>
