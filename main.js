@@ -139,17 +139,17 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
 });
 ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; lastState = 'out'; return { state: 'out' }; });
 
-ipcMain.handle('catalog:search', async (_e, { q, genre, sort, offset }) => {
+ipcMain.handle('catalog:search', async (_e, { q, genre, sort, offset, mode }) => {
   if (!(await isMember())) return { denied: true };
   const all = await loadCatalog();
   const tokens = norm(q).split(/\s+/).filter(Boolean);
-  let list = all.filter(t => (!genre || t.genre === genre) && tokens.every(k => t._s.includes(k)));
+  let list = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!genre || t.genre === genre) && tokens.every(k => t._s.includes(k)));
   if (sort === 'bpm') list = list.slice().sort((a, b) => (a.bpm || 999) - (b.bpm || 999) || a.title.localeCompare(b.title));
   else if (sort === 'title') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
   const off = Math.max(0, offset | 0);
   const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off };
   if (off === 0 && !q && !genre) {
-    const c = {}; all.forEach(t => { if (t.genre) c[t.genre] = (c[t.genre] || 0) + 1; });
+    const c = {}; list.forEach(t => { if (t.genre) c[t.genre] = (c[t.genre] || 0) + 1; });
     out.genres = Object.keys(c).sort((a, b) => a.localeCompare(b));
   }
   return out;
