@@ -93,7 +93,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
     <div class="tools">
       <input id="q" type="search" placeholder="Buscar artista, título, BPM, género…" autocomplete="off">
       <select id="g"><option value="">Géneros</option></select>
-      <select id="type"><option value="">Tipo</option><option value="remix">Remix</option><option value="dirty">Dirty</option><option value="clean">Clean</option></select>
+      <select id="type"><option value="">Tipo de remix</option></select>
       <select id="s"><option value="recent">Recientes</option><option value="bpm">BPM</option><option value="title">A-Z</option></select>
     </div>
     <div id="list"></div>
@@ -169,7 +169,7 @@ async function load(append){
   const list=$('list');
   if(r.error){list.innerHTML='<div class="msg">No se pudo cargar el catálogo. Revisa tu conexión.</div>';$('cnt').textContent='—';return;}
   if(!append){list.innerHTML='';rows.clear();list.scrollTop=0;}
-  if(r.genres&&$('g').options.length<=1)r.genres.forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;$('g').appendChild(o);});
+  if(r.genres&&$('g').options.length<=1)r.genres.forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;$('g').appendChild(o);});\n  if(r.types){const selected=st.type;const sel=$('type');sel.innerHTML='<option value="">Todos los tipos</option>';r.types.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);});sel.value=selected;}
   r.items.forEach(it=>list.appendChild(row(it)));
   st.offset=r.offset+r.items.length;st.total=r.total;
   $('cnt').textContent=r.total+(selectedMode==='video'?' videos':' remixes');
