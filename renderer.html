@@ -109,7 +109,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 </div>
 <script>
 if (/Win/.test(navigator.platform || '')) document.body.classList.add('win');
-if (/Mac/.test(navigator.platform || '')) $('macGateHelp').style.display='block';
+if (/Mac/.test(navigator.platform || '')) document.getElementById('macGateHelp').style.display='block';
 const $=id=>document.getElementById(id);
 let st={q:'',type:'',genre:'',offset:0,total:0};
 let searchRequest=0, appendLoading=false;
