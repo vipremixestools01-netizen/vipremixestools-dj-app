@@ -145,7 +145,8 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre }) =>
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
-    (!type || norm(t.version).includes(norm(type))) &&\n    (!genre || norm(t.genre) === norm(genre)) &&
+    (!type || norm(t.version).includes(norm(type))) &&
+    (!genre || norm(t.genre) === norm(genre)) &&
     tokens.every(k => t._s.includes(k))
   );
   const off = Math.max(0, offset | 0);
