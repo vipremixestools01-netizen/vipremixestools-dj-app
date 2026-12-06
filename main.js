@@ -66,7 +66,7 @@ async function loadCatalog() {
     catalog = rows.map(t => ({
       id: t.id, title: t.title || 'Sin título', artist: /anthonymejia/i.test(t.artist || '') ? '' : (t.artist || ''),
       genre: t.genre || '', bpm: t.bpm ? Math.round(Number(t.bpm)) || '' : '', path: t.storage_path || '',
-      ext: String(t.ext || 'mp3').toLowerCase(), key: t.camelot_key || '', version: t.version || '', date: t.created_at || '',
+      ext: String(t.ext || 'mp3').toLowerCase().replace(/^\\./,''), key: t.camelot_key || '', version: t.version || '', date: t.created_at || '',
       _s: norm([t.title, t.artist, t.remixer, t.genre, t.bpm, t.musical_key, t.camelot_key, t.version].join(' '))
     })).filter(t => t.path);
     byId = new Map(catalog.map(t => [String(t.id), t]));
@@ -79,7 +79,7 @@ async function loadCatalog() {
 const safeName = n => String(n).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 180) || 'remix';
 const fileNameFor = t => safeName(`${t.title}${t.artist ? ' - ' + t.artist : ''}`) + '.' + t.ext;
 const targetFor = t => path.join(settings.downloadDir, fileNameFor(t));
-const isVideo = e => ['mp4', 'mov', 'm4v', 'webm'].includes(e);
+const isVideo = e => ['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv'].includes(String(e || '').toLowerCase().replace(/^\\./,''));
 
 function labelOf(t) { return [t.bpm, t.artist, t.title].filter(Boolean).join(' - '); }
 function subOf(t) { return [t.genre, t.ext.toUpperCase(), t.key, t.version].filter(Boolean).join(' · '); }
