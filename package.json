@@ -31,12 +31,16 @@
       "icon": "assets/icon.ico"
     },
     "mac": {
-      "target": "dmg",
+      "target": "pkg",
       "icon": "assets/icon.icns",
       "category": "public.app-category.music",
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist"
+    },
+    "pkg": {
+      "installLocation": "/Applications",
+      "welcome": "build/welcome.html"
     }
   }
 }
