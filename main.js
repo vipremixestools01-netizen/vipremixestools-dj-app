@@ -143,19 +143,17 @@ ipcMain.handle('catalog:search', async (_e, { q, genre, sort, offset, mode, type
   if (!(await isMember())) return { denied: true };
   const all = await loadCatalog();
   const tokens = norm(q).split(/\s+/).filter(Boolean);
-  let list = all.filter(t => {
-    const text = norm([t.title, t.version].join(' '));
-    const isClean = /(^|[^a-z])clean([^a-z]|$)/.test(text);
-    const isDirty = /(^|[^a-z])dirty([^a-z]|$)/.test(text);
-    const isRemix = /\b(remix|re-mix|bootleg|rework|re-work)\b/.test(text);
-    const typeMatch = (!type || type === 'remix') ? (!type || isRemix) : type === 'clean' ? isClean : type === 'dirty' ? isDirty : true;
-    return (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!genre || t.genre === genre) && typeMatch && tokens.every(k => t._s.includes(k));
-  });
+  let list = all.filter(t =>
+    (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
+    (!genre || t.genre === genre) &&
+    (!type || norm(t.version) === norm(type)) &&
+    tokens.every(k => t._s.includes(k))
+  );
   if (sort === 'bpm') list = list.slice().sort((a, b) => (a.bpm || 999) - (b.bpm || 999) || a.title.localeCompare(b.title));
   else if (sort === 'title') list = list.slice().sort((a, b) => a.title.localeCompare(b.title));
   const off = Math.max(0, offset | 0);
   const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off };
-  if (off === 0 && !q && !genre) {
+  if (off === 0) out.types = [...new Set(all.map(t => String(t.version || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));\n  if (off === 0 && !q && !genre) {
     const c = {}; list.forEach(t => { if (t.genre) c[t.genre] = (c[t.genre] || 0) + 1; });
     out.genres = Object.keys(c).sort((a, b) => a.localeCompare(b));
   }
