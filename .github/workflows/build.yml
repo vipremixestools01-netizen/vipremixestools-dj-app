@@ -26,12 +26,12 @@ jobs:
           - os: macos-latest
             label: Mac Intel
             artifact: VIPREMIXESTOOLS-DJ-Mac-Intel
-            pattern: dist/*.zip
+            pattern: dist/*.pkg
             build_args: --mac --x64
           - os: macos-latest
             label: Mac Apple Silicon
             artifact: VIPREMIXESTOOLS-DJ-Mac-Apple-Silicon
-            pattern: dist/*.zip
+            pattern: dist/*.pkg
             build_args: --mac --arm64
     runs-on: ${{ matrix.os }}
     steps:
