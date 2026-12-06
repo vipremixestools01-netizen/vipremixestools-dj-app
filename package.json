@@ -31,7 +31,7 @@
       "icon": "assets/icon.ico"
     },
     "mac": {
-      "target": "pkg",
+      "target": "dmg",
       "icon": "assets/icon.icns",
       "category": "public.app-category.music",
       "hardenedRuntime": true,
