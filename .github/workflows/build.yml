@@ -21,12 +21,12 @@ jobs:
           - os: macos-latest
             label: macOS Intel
             artifact: VIPREMIXESTOOLS-DJ-macOS-Intel
-            output: VIPREMIXESTOOLS-DJ-macOS-Intel.pkg
+            output: VIPREMIXESTOOLS-DJ-macOS-Intel.dmg
             build_args: --mac --x64
           - os: macos-latest
             label: macOS Apple Silicon
             artifact: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon
-            output: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon.pkg
+            output: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon.dmg
             build_args: --mac --arm64
     runs-on: ${{ matrix.os }}
     steps:
@@ -48,7 +48,7 @@ jobs:
         run: |
           set -e
           shopt -s nullglob
-          files=(dist/*.exe dist/*.pkg)
+          files=(dist/*.exe dist/*.dmg)
           if [ "${#files[@]}" -eq 0 ]; then echo "No se generó instalador"; exit 1; fi
           mv "${files[0]}" "dist/${{ matrix.output }}"
       - name: Subir instalador
