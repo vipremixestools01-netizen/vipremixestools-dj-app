@@ -43,6 +43,10 @@ jobs:
           node-version: 20
       - name: Instalar dependencias
         run: npm install
+      - name: Preparar iconos nativos
+        run: |
+          npm install --no-save sharp
+          node scripts/generate-icons.js
       - name: Construir instalador
         run: npm run dist -- --publish never ${{ matrix.build_args }}
       - name: Guardar instalador
@@ -59,6 +63,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - name: Descargar instaladores
+        uses: actions/checkout@v4
       - name: Descargar instaladores
         uses: actions/download-artifact@v4
         with:
