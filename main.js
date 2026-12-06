@@ -81,6 +81,14 @@ const fileNameFor = t => safeName(`${t.title}${t.artist ? ' - ' + t.artist : ''}
 const targetFor = t => path.join(settings.downloadDir, fileNameFor(t));
 const isVideo = e => ['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv'].includes(String(e || '').toLowerCase().replace(/^\./,''));
 
+function editTypeOf(t) {
+  const v = norm(t.version || t.remix_type || t.edit_type || t.type || '');
+  // "Intro Clean" cuenta como CLEAN; "Intro Dirty" cuenta como DIRTY.
+  // Evita que una etiqueta DIRTY termine entrando también en CLEAN.
+  if (/(^|[^a-z])dirty([^a-z]|$)/.test(v)) return 'dirty';
+  if (/(^|[^a-z])clean([^a-z]|$)/.test(v)) return 'clean';
+  return '';
+}
 function labelOf(t) { return [t.bpm, t.artist, t.title].filter(Boolean).join(' - '); }
 function subOf(t) { return [t.genre, t.ext.toUpperCase(), t.key, t.version].filter(Boolean).join(' · '); }
 function toItem(t) { return { id: t.id, label: labelOf(t), sub: subOf(t), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) }; }
@@ -145,7 +153,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre }) =>
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
-    (!type || norm(t.version).includes(norm(type))) &&
+    (!type || editTypeOf(t) === norm(type)) &&
     (!genre || norm(t.genre) === norm(genre)) &&
     tokens.every(k => t._s.includes(k))
   );
@@ -176,7 +184,7 @@ ipcMain.on('app:openSite', () => shell.openExternal(CFG.SITE));
 // ---------- ventana ----------
 function createWindow() {
   win = new BrowserWindow({
-    width: 400, height: 780, minWidth: 340, minHeight: 460, title: 'VIPREMIXESTOOLS DJ', backgroundColor: '#0b1220',
+    width: 1288, height: 1564, minWidth: 1288, minHeight: 1564, title: 'VIPREMIXESTOOLS DJ', backgroundColor: '#0b1220',
     alwaysOnTop: settings.alwaysOnTop, autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true }
   });
