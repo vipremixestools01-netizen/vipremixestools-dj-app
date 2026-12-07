@@ -193,7 +193,9 @@ async function load(append){
   if(!r.total)list.innerHTML='<div class="msg">Sin resultados.</div>';
 }
 function reset(){st.offset=0;load(false);}
-$('genre').onchange=()=>{st.genre=$('genre').value;reset();};\nconst yearSel=$('year');for(let y=2027;y>=2014;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);}\nyearSel.onchange=()=>{st.year=yearSel.value;st.genre='';$('genre').value='';reset();};
+$('genre').onchange=()=>{st.genre=$('genre').value;reset();};
+const yearSel=$('year');for(let y=2027;y>=2014;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);}
+yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';$('genre').value='';reset();};
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
 $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200&&st.offset<st.total)load(true);});
 
