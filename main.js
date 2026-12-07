@@ -147,7 +147,7 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
 });
 ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; lastState = 'out'; return { state: 'out' }; });
 
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre }) => {
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year }) => {
   if (!(await isMember())) return { denied: true };
   const all = await loadCatalog();
   const tokens = norm(q).split(/\s+/).filter(Boolean);
@@ -155,9 +155,10 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre }) =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
     (!type || editTypeOf(t) === norm(type)) &&
     (!genre || norm(t.genre) === norm(genre)) &&
+    (!year || String(t.date || '').slice(0,4) === String(year)) &&
     tokens.every(k => t._s.includes(k))
   );
-  const genreModeRows = all.filter(t => mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true);
+  const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
   const genres = [...new Set(genreModeRows.map(t => String(t.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const off = Math.max(0, offset | 0);
   const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off, genres };
