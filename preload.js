@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('vip', {
   login: (e, p) => ipcRenderer.invoke('auth:login', e, p),
   logout: () => ipcRenderer.invoke('auth:logout'),
   search: o => ipcRenderer.invoke('catalog:search', o),
+  playlists: () => ipcRenderer.invoke('playlist:list'),
+  playlistZip: id => ipcRenderer.invoke('playlist:zip', id),
   download: id => ipcRenderer.send('dl:start', id),
   drag: id => ipcRenderer.send('file:drag', id),
   openFolder: () => ipcRenderer.send('app:openFolder'),
