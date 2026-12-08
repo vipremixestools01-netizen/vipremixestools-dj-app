@@ -118,15 +118,17 @@ let selectedMode=null;
 
 function show(v){['vLanding','vLogin','vGate','vMain'].forEach(x=>$(x).classList.toggle('hide',x!==v));}
 function modeLabel(){return selectedMode==='video'?'VIDEO':'AUDIO';}
-function chooseMode(mode){selectedMode=mode;st.q='';st.type='';$('q').value='';setType('');$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();route();}
+function chooseMode(mode){selectedMode=mode;st.q='';st.type='';$('q').value='';setType('');$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();$('lerr').textContent='Verificando acceso…';show('vLogin');route();}
 function backToModes(){selectedMode=null;show('vLanding');}
 async function route(m){
-  m=m||await vip.status();
   if(!selectedMode){show('vLanding');return;}
-  if(m.state==='member'){show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);reset();}
-  else if(m.state==='nomember'){show('vGate');$('gmsg').textContent='Tu cuenta ('+m.email+') no tiene membresía activa. Esta app es solo para socios.';}
-  else if(m.state==='error'){show('vGate');$('gmsg').textContent='No se pudo verificar tu membresía. Revisa tu conexión e inténtalo de nuevo.';}
-  else show('vLogin');
+  try{
+    m=m||await vip.status();
+    if(m.state==='member'){$('lerr').textContent='';show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);reset();}
+    else if(m.state==='nomember'){show('vGate');$('gmsg').textContent='Tu cuenta ('+m.email+') no tiene membresía activa. Esta app es solo para socios.';}
+    else if(m.state==='error'){show('vLogin');$('lerr').textContent='No se pudo verificar tu acceso. Comprueba tu conexión e inténtalo de nuevo.';}
+    else {show('vLogin');$('lerr').textContent='';}
+  }catch(e){show('vLogin');$('lerr').textContent='No se pudo conectar para verificar tu acceso. Inténtalo de nuevo.';}
 }
 
 // ---- login ----
