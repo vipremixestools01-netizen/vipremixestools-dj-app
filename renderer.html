@@ -131,7 +131,7 @@ async function route(m){
   }catch(e){show('vLogin');$('lerr').textContent='No se pudo conectar para verificar tu acceso. Inténtalo de nuevo.';}
 }
 
-// ---- login ----
+// ---- login y verificación de acceso según el catálogo seleccionado ----
 async function doLogin(){
   $('lerr').textContent='';$('go').disabled=true;$('go').textContent='Entrando…';
   const r=await vip.login($('em').value,$('pw').value);
