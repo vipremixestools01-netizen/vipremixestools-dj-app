@@ -238,12 +238,7 @@ async function scanDropboxYear(media, year, rootFolders) {
   writeDropboxYear(media, year, items);
   return items;
 }
-async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
-  const media = mode === 'video' ? 'video' : 'audio';
-  const loadKey = media + ':' + (yearFilter || 'all');
-  if (dropboxCatalog && dropboxLoadedKey === loadKey) return dropboxCatalog;
-  if (dropboxPromise && dropboxLoadedKey === 'loading:' + loadKey) return dropboxPromise;
-  dropboxLoadedKey = 'loading:' + loadKey;
+async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   const years = yearFilter ? [String(yearFilter)] : Array.from({ length: 13 }, (_, i) => String(2014 + i));
   const combined = [];
   // Primero consulta la raíz una sola vez para localizar las carpetas anuales.
@@ -266,6 +261,17 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   dropboxById = new Map(combined.map(t => [String(t.id), t]));
   dropboxLoadedKey = loadKey;
   return combined;
+}
+
+async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
+  const media = mode === 'video' ? 'video' : 'audio';
+  const loadKey = media + ':' + (yearFilter || 'all');
+  if (dropboxCatalog && dropboxLoadedKey === loadKey) return dropboxCatalog;
+  if (dropboxPromise) return dropboxPromise;
+  dropboxLoadedKey = 'loading:' + loadKey;
+  dropboxPromise = performDropboxCatalogLoad(yearFilter, mode, media, loadKey);
+  try { return await dropboxPromise; }
+  finally { dropboxPromise = null; }
 }
 
 ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year, source }) => {
