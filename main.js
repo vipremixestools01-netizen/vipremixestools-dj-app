@@ -11,6 +11,7 @@ const CFG = require('./config');
 
 let win, sb, settings = { downloadDir: null, alwaysOnTop: true }, settingsFile;
 let catalog = null, catalogPromise = null, byId = new Map();
+let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map();
 let lastState = 'out';
 
 // ---------- ajustes ----------
@@ -169,7 +170,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year
   const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
   const genres = [...new Set(genreModeRows.map(t => String(t.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(toItem), offset: off, genres };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(t => source === 'dropbox' ? ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: false }) : toItem(t)), offset: off, genres };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
