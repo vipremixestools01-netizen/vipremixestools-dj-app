@@ -111,7 +111,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 if (/Win/.test(navigator.platform || '')) document.body.classList.add('win');
 if (/Mac/.test(navigator.platform || '')) document.getElementById('macGateHelp').style.display='block';
 const $=id=>document.getElementById(id);
-let st={q:'',type:'',genre:'',year:'',offset:0,total:0};
+let st={q:'',type:'',genre:'',year:'',offset:0,total:0,source:'supabase'};
 let searchRequest=0, appendLoading=false;
 const rows=new Map();
 let selectedMode=null;
@@ -195,7 +195,7 @@ async function load(append){
   if(!r.total)list.innerHTML='<div class="msg">Sin resultados.</div>';
 }
 function reset(){st.offset=0;load(false);}
-$('genre').onchange=()=>{st.genre=$('genre').value;reset();};
+$('genre').onchange=()=>{st.genre=$('genre').value;reset();};\n$('source').onchange=()=>{st.source=$('source').value;st.offset=0;st.genre='';st.year='';st.type='';$('genre').value='';$('year').value='';setType('');reset();};
 const yearSel=$('year');for(let y=2027;y>=2014;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);}
 yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';$('genre').value='';reset();};
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
