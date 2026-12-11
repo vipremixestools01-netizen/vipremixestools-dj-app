@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src https: blob:; script-src 'unsafe-inline'">
 <style>
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -47,6 +47,11 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .error{color:#dc2626;font-size:12px;min-height:16px}
 .modeBtn{display:flex;align-items:center;gap:16px;width:100%;border:1px solid #bfdbfe;border-radius:16px;padding:18px 20px;margin:7px 0;color:#1e3a8a;text-align:left;cursor:pointer;box-shadow:0 8px 24px #2563eb12;transition:transform .15s,filter .15s}.modeBtn:hover{transform:translateY(-2px);filter:brightness(1.12)}
 .modeBtn b{display:block;font-size:17px;letter-spacing:1px}.modeBtn small{display:block;font-size:10px;color:#64748b;margin-top:4px}
+.playerDock{margin:0 12px 8px;padding:9px 11px;background:#fff;border:1px solid #dbe3ef;border-radius:14px;display:flex;align-items:center;gap:10px;min-height:70px}
+.playerMeta{min-width:0;flex:1}.playerTitle{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.playerSub{font-size:9px;color:#94a3b8;margin-top:3px}
+.waveCanvas{width:100%;height:34px;display:block;cursor:pointer}.playerBtn{width:34px;height:34px;border:0;border-radius:50%;background:#2563eb;color:#fff;font-weight:900;cursor:pointer;flex:none}
+.updateBar{display:flex;gap:7px;align-items:center;padding:8px 12px}.updateBar select{min-width:0;flex:1;border:1px solid #dbe3ef;border-radius:9px;padding:8px;background:#fff;color:#475569;font-size:11px}
+.updateMonth{display:flex;align-items:center;gap:9px;background:#fff;border-radius:13px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 3px #0f172a12}.updateMonth .tx{flex:1;min-width:0}.updateMonth button{border:0;border-radius:99px;padding:8px 11px;background:#2563eb;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
 .modeTag{font-size:10px;font-weight:800;color:#fff;background:#1e40af;border-radius:99px;padding:5px 9px}
 .head .switchMode{border:0;background:#e2e8f0;color:#334155;border-radius:9px;padding:7px 9px;font-size:10px;font-weight:700;cursor:pointer}
 </style></head><body>
@@ -104,8 +109,14 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
       <input id="q" type="search" placeholder="Buscar artista, título, BPM…" autocomplete="off">
       <select id="year" aria-label="Año histórico" title="Filtrar catálogo por año" style="max-width:78px"><option value="">Año</option></select><select id="genre" aria-label="Género"><option value="">Géneros</option></select><button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
     </div>
-    <div id="playlistView" class="hide" style="flex:1;overflow:auto;padding:8px 12px"></div><div id="list"></div>
-    <div class="foot"><a class="out" id="out">Log Out</a><a class="files" id="plToggle">Mis playlists</a><span class="who" id="who"></span><a class="files" id="cfg" title="Cambiar carpeta">⚙</a><a class="files" id="files">Save File</a></div>
+    <div id="playlistView" class="hide" style="flex:1;overflow:auto;padding:8px 12px"></div>
+    <div id="updatesView" class="hide" style="flex:1;min-height:0;overflow:auto;padding:8px 12px">
+      <div class="updateBar"><select id="updatesYear"><option value="">Año</option></select><select id="updatesMonth"><option value="">Todos los meses</option></select></div>
+      <div id="updatesList"></div><div id="updatesStatus" class="msg"></div>
+    </div>
+    <div id="list"></div>
+    <div id="playerDock" class="playerDock hide"><button id="playerToggle" class="playerBtn">▶</button><div class="playerMeta"><div id="playerTitle" class="playerTitle">Selecciona un remix</div><div id="playerSub" class="playerSub">VIPREMIXESTOOLS · Audio</div><canvas id="waveCanvas" class="waveCanvas" width="520" height="68"></canvas></div><audio id="audioPlayer" preload="none"></audio></div>
+    <div class="foot"><a class="out" id="out">Log Out</a><a class="files" id="updatesToggle">Updates</a><a class="files" id="plToggle">Mis playlists</a><span class="who" id="who"></span><a class="files" id="cfg" title="Cambiar carpeta">⚙</a><a class="files" id="files">Save File</a></div>
   </div>
 </div>
 <script>
@@ -155,8 +166,11 @@ function row(it){
   const tt=document.createElement('div');tt.className='tt';tt.textContent=it.label;tt.title=it.label;
   const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
   tx.append(tt,sb);
+  const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
+  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';
   const b=document.createElement('button');b.className='btn';
-  r.append(ic,tx,b);
+  actions.append(play,b);r.append(ic,tx,actions);
+  play.onclick=()=>playTrack(r._it.id);
   r._it=it;r._btn=b;paint(r,it.downloaded?{state:'done'}:{state:'idle'});
   r.draggable=true;
   r.addEventListener('dragstart',e=>{e.preventDefault();if(r._it.downloaded)vip.drag(r._it.id);});
@@ -204,6 +218,74 @@ yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';$('genre').value='';rese
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
 $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200&&st.offset<st.total)load(true);});
 
+
+
+// ---- Reproductor y onda visual ----
+let activeTrackId=null, waveBars=[], waveDuration=0;
+const audio=$('audioPlayer'), wave=$('waveCanvas'), waveCtx=wave.getContext('2d');
+function drawWave(){
+  const w=wave.width,h=wave.height;waveCtx.clearRect(0,0,w,h);
+  const progress=audio.duration?audio.currentTime/audio.duration:0;
+  const count=80, gap=3, bw=(w-gap*(count-1))/count;
+  for(let i=0;i<count;i++){
+    const seed=(i*37+11)%29, amp=8+(seed/29)*48;
+    const barH=Math.max(5,amp);
+    waveCtx.fillStyle=(i/count<=progress)?'#2563eb':'#bfdbfe';
+    waveCtx.beginPath();waveCtx.roundRect(i*(bw+gap), (h-barH)/2, bw, barH, 3);waveCtx.fill();
+  }
+}
+async function playTrack(id){
+  try{
+    const r=await vip.play(id); if(!r||!r.url)throw new Error('No se recibió el enlace de audio.');
+    if(activeTrackId===String(id)&&!audio.paused){audio.pause();return;}
+    activeTrackId=String(id);audio.src=r.url;$('playerTitle').textContent=r.title||'Remix';$('playerSub').textContent='Dropbox · '+(r.genre||'Audio');
+    $('playerDock').classList.remove('hide');await audio.play();$('playerToggle').textContent='Ⅱ';drawWave();
+  }catch(e){alert('No se pudo reproducir: '+(e.message||e));}
+}
+$('playerToggle').onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>$('playerToggle').textContent='Ⅱ').catch(e=>alert(e.message));else audio.pause();};
+audio.addEventListener('play',()=>{$('playerToggle').textContent='Ⅱ';});
+audio.addEventListener('pause',()=>{$('playerToggle').textContent='▶';});
+audio.addEventListener('timeupdate',drawWave);audio.addEventListener('loadedmetadata',drawWave);audio.addEventListener('ended',()=>{$('playerToggle').textContent='▶';});
+wave.addEventListener('click',e=>{if(!audio.duration)return;const rect=wave.getBoundingClientRect();audio.currentTime=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*audio.duration;drawWave();});
+window.addEventListener('resize',drawWave);
+
+// ---- Updates de Dropbox: descarga mensual completa en ZIP ----
+const monthNames=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+let updatesMode=false, updatesData=[];
+function showUpdates(show){
+ updatesMode=show;$('updatesView').classList.toggle('hide',!show);$('list').classList.toggle('hide',show);$('playlistView').classList.add('hide');$('updatesToggle').textContent=show?'Volver':'Updates';
+ if(show)loadUpdates();
+}
+$('updatesToggle').onclick=()=>showUpdates(!updatesMode);
+async function loadUpdates(){
+ $('updatesStatus').textContent='Leyendo updates de Dropbox…';
+ try{
+  const year=$('updatesYear').value||'';
+  const r=await vip.updates(year);if(r.denied){route();return;}
+  updatesData=r.months||[];
+  const ys=$('updatesYear');if(r.years){const keep=ys.value;ys.innerHTML='<option value="">Año</option>';r.years.forEach(y=>{const o=document.createElement('option');o.value=y;o.textContent=y;ys.append(o);});ys.value=year||r.years[0]||'';}
+  const ms=$('updatesMonth'),selected=ms.value;ms.innerHTML='<option value="">Todos los meses</option>';
+  updatesData.forEach(x=>{const o=document.createElement('option');o.value=String(x.month);o.textContent=monthNames[x.month-1]+' ('+x.count+')';ms.append(o);});ms.value=selected;
+  renderUpdates();
+ }catch(e){$('updatesStatus').textContent='No se pudieron cargar los updates: '+(e.message||e);}
+}
+function renderUpdates(){
+ const month=Number($('updatesMonth').value)||0,box=$('updatesList');box.innerHTML='';
+ const items=updatesData.filter(x=>!month||x.month===month);
+ if(!items.length){$('updatesStatus').textContent='No hay updates en ese año.';return;}
+ $('updatesStatus').textContent='Updates organizados por mes · descarga el mes completo en ZIP.';
+ items.forEach(x=>{
+  const el=document.createElement('div');el.className='updateMonth';
+  const tx=document.createElement('div');tx.className='tx';const title=document.createElement('div');title.className='tt';title.textContent=monthNames[x.month-1];
+  const sub=document.createElement('div');sub.className='sb';sub.textContent=x.count+' canciones · '+(x.genres||[]).join(', ');
+  tx.append(title,sub);const b=document.createElement('button');b.textContent='Descargar ZIP';
+  b.onclick=async()=>{b.disabled=true;b.textContent='Preparando…';$('updatesStatus').textContent='Preparando ZIP del mes…';try{const z=await vip.downloadMonthZip($('updatesYear').value||new Date().getFullYear(),x.month);const raw=atob(z.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const blob=new Blob([bytes],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=z.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('updatesStatus').textContent='ZIP listo: '+z.count+' canciones.';}catch(e){$('updatesStatus').textContent='Error: '+(e.message||e);alert(e.message||'No se pudo descargar el update.');}finally{b.disabled=false;b.textContent='Descargar ZIP';}};
+  el.append(tx,b);box.append(el);
+ });
+}
+$('updatesYear').onchange=()=>{$('updatesMonth').value='';loadUpdates();};
+$('updatesMonth').onchange=renderUpdates();
+vip.on('updates:progress',d=>{$('updatesStatus').textContent='Preparando '+d.year+' · '+monthNames[d.month-1]+': '+d.done+'/'+d.total+' · '+d.name;});
 
 // Playlists sincronizadas con la cuenta web
 let playlistMode=false;
