@@ -12,7 +12,6 @@ const CFG = require('./config');
 let win, sb, settings = { downloadDir: null, alwaysOnTop: true }, settingsFile;
 let catalog = null, catalogPromise = null, byId = new Map();
 let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map();
-let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map();
 let lastState = 'out';
 
 // ---------- ajustes ----------
