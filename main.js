@@ -222,7 +222,7 @@ async function scanDropboxYear(media, year, rootFolders) {
       for (const x of pageData.items || []) {
         if (String(x.year) !== String(year)) continue;
         const item = {
-          id: 'dbx:' + x.id, title: x.label || x.name, artist: '', genre: x.genre || '',
+          id: 'dbx:' + x.id, title: x.label || x.name, artist: '', genre: x.genre || '', month: Number(x.month) || 0,
           bpm: '', path: x.path, ext: x.ext, key: '', version: '', remix_type: '',
           edit_type: '', type: '', date: x.year || x.modified || '', source: 'dropbox',
           _s: norm([x.name, x.path, x.genre, x.year].join(' '))
@@ -278,6 +278,48 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   finally { dropboxPromise = null; }
 }
 
+ipcMain.handle('catalog:play', async (_e, id) => {
+  if (!(await isMember())) throw new Error('Tu membresía no está activa.');
+  const key = String(id);
+  const t = key.startsWith('dbx:') ? dropboxById.get(key) : byId.get(key);
+  if (!t) throw new Error('Canción no encontrada. Vuelve a cargar el catálogo.');
+  const url = await downloadUrl(t, '');
+  return { url, title: t.title || t.label || 'VIPREMIXESTOOLS', genre: t.genre || '' };
+});
+ipcMain.handle('catalog:updates', async (_e, year) => {
+  if (!(await isMember())) return { denied: true };
+  const all = await loadDropboxCatalog('', 'audio');
+  const selectedYear = String(year || '');
+  const rows = all.filter(t => (!selectedYear || String(t.date || '').slice(0,4) === selectedYear) && Number(t.month) >= 1 && Number(t.month) <= 12);
+  const years = [...new Set(all.filter(t => Number(t.month) >= 1 && Number(t.month) <= 12).map(t => String(t.date || '').slice(0,4)).filter(Boolean))].sort().reverse();
+  const months = Array.from({length:12}, (_,i) => {
+    const items = rows.filter(t => Number(t.month) === i + 1);
+    return { month: i + 1, count: items.length, genres: [...new Set(items.map(t => t.genre).filter(Boolean))].sort() };
+  }).filter(x => x.count);
+  return { years, months };
+});
+ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
+  if (!(await isMember())) throw new Error('Tu membresía no está activa.');
+  const all = await loadDropboxCatalog(String(year), 'audio');
+  const list = all.filter(t => Number(t.month) === Number(month));
+  if (!list.length) throw new Error('No hay canciones de Dropbox en ese mes.');
+  const files = [], used = new Set();
+  const safe = value => String(value || 'Track').replace(/[\\/:*?"<>|\\r\\n]/g, '_').replace(/\\s+/g, ' ').trim().slice(0,140) || 'Track';
+  for (let i=0;i<list.length;i++) {
+    const t=list[i], folder=safe(t.genre || 'Sin género');
+    const ext=String(t.ext || 'mp3').toLowerCase().replace(/[^a-z0-9]/g,'') || 'mp3';
+    const base=safe(t.title || 'Track'); let filename=base+'.'+ext, n=2;
+    while(used.has((folder+'/'+filename).toLowerCase())) filename=base+' ('+(n++)+').'+ext;
+    used.add((folder+'/'+filename).toLowerCase());
+    send('updates:progress',{year,month,done:i+1,total:list.length,name:filename});
+    const url=await downloadUrl(t, filename);
+    const response=await fetch(url);
+    if(!response.ok) throw new Error('Falló la descarga de '+filename+' ('+response.status+').');
+    files.push({name:folder+'/'+filename,data:Buffer.from(await response.arrayBuffer())});
+  }
+  const zip=makeZip(files);
+  return {name:'VIPREMIXESTOOLS_'+year+'_'+String(month).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
+});
 ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year, source }) => {
   if (!(await isMember())) return { denied: true };
   const all = source === 'dropbox' ? await loadDropboxCatalog(year, mode) : await loadCatalog();
