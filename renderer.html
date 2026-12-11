@@ -47,9 +47,9 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .error{color:#dc2626;font-size:12px;min-height:16px}
 .modeBtn{display:flex;align-items:center;gap:16px;width:100%;border:1px solid #bfdbfe;border-radius:16px;padding:18px 20px;margin:7px 0;color:#1e3a8a;text-align:left;cursor:pointer;box-shadow:0 8px 24px #2563eb12;transition:transform .15s,filter .15s}.modeBtn:hover{transform:translateY(-2px);filter:brightness(1.12)}
 .modeBtn b{display:block;font-size:17px;letter-spacing:1px}.modeBtn small{display:block;font-size:10px;color:#64748b;margin-top:4px}
-.playerDock{margin:0 12px 8px;padding:9px 11px;background:#fff;border:1px solid #dbe3ef;border-radius:14px;display:flex;align-items:center;gap:10px;min-height:70px}
+.playerDock{margin:0 12px 8px;padding:9px 11px;background:#fff;border:1px solid #dbe3ef;border-radius:14px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:70px}
 .playerMeta{min-width:0;flex:1}.playerTitle{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.playerSub{font-size:9px;color:#94a3b8;margin-top:3px}
-.waveCanvas{width:100%;height:34px;display:block;cursor:pointer}.playerBtn{width:34px;height:34px;border:0;border-radius:50%;background:#2563eb;color:#fff;font-weight:900;cursor:pointer;flex:none}
+.playerAudio{display:block;width:100%;height:36px;min-width:0}
 .updateBar{display:flex;gap:7px;align-items:center;padding:8px 12px}.updateBar select{min-width:0;flex:1;border:1px solid #dbe3ef;border-radius:9px;padding:8px;background:#fff;color:#475569;font-size:11px}
 .updateMonth{display:flex;align-items:center;gap:9px;background:#fff;border-radius:13px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 3px #0f172a12}.updateMonth .tx{flex:1;min-width:0}.updateMonth button{border:0;border-radius:99px;padding:8px 11px;background:#2563eb;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
 .modeTag{font-size:10px;font-weight:800;color:#fff;background:#1e40af;border-radius:99px;padding:5px 9px}
@@ -115,7 +115,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
       <div id="updatesList"></div><div id="updatesStatus" class="msg"></div>
     </div>
     <div id="list"></div>
-    <div id="playerDock" class="playerDock hide"><button id="playerToggle" class="playerBtn">▶</button><div class="playerMeta"><div id="playerTitle" class="playerTitle">Selecciona un remix</div><div id="playerSub" class="playerSub">VIPREMIXESTOOLS · Audio</div><canvas id="waveCanvas" class="waveCanvas" width="520" height="68"></canvas></div><audio id="audioPlayer" preload="none"></audio></div>
+    <div id="playerDock" class="playerDock hide"><div class="playerMeta"><div id="playerTitle" class="playerTitle">Selecciona un remix</div><div id="playerSub" class="playerSub">VIPREMIXESTOOLS · Audio</div></div><audio id="audioPlayer" class="playerAudio" controls preload="none"></audio></div>
     <div class="foot"><a class="out" id="out">Log Out</a><a class="files" id="updatesToggle">Updates</a><a class="files" id="plToggle">Mis playlists</a><span class="who" id="who"></span><a class="files" id="cfg" title="Cambiar carpeta">⚙</a><a class="files" id="files">Save File</a></div>
   </div>
 </div>
@@ -220,34 +220,20 @@ $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.client
 
 
 
-// ---- Reproductor y onda visual ----
-let activeTrackId=null, waveBars=[], waveDuration=0;
-const audio=$('audioPlayer'), wave=$('waveCanvas'), waveCtx=wave.getContext('2d');
-function drawWave(){
-  const w=wave.width,h=wave.height;waveCtx.clearRect(0,0,w,h);
-  const progress=audio.duration?audio.currentTime/audio.duration:0;
-  const count=80, gap=3, bw=(w-gap*(count-1))/count;
-  for(let i=0;i<count;i++){
-    const seed=(i*37+11)%29, amp=8+(seed/29)*48;
-    const barH=Math.max(5,amp);
-    waveCtx.fillStyle=(i/count<=progress)?'#2563eb':'#bfdbfe';
-    waveCtx.beginPath();waveCtx.roundRect(i*(bw+gap), (h-barH)/2, bw, barH, 3);waveCtx.fill();
-  }
-}
+// ---- Reproductor de audio (sin onda visual) ----
+let activeTrackId=null;
+const audio=$('audioPlayer');
 async function playTrack(id){
   try{
+    if(activeTrackId===String(id)&&audio.src){if(audio.paused)await audio.play();else audio.pause();return;}
     const r=await vip.play(id); if(!r||!r.url)throw new Error('No se recibió el enlace de audio.');
-    if(activeTrackId===String(id)&&!audio.paused){audio.pause();return;}
-    activeTrackId=String(id);audio.src=r.url;$('playerTitle').textContent=r.title||'Remix';$('playerSub').textContent='Dropbox · '+(r.genre||'Audio');
-    $('playerDock').classList.remove('hide');await audio.play();$('playerToggle').textContent='Ⅱ';drawWave();
+    activeTrackId=String(id);audio.src=r.url;
+    $('playerTitle').textContent=r.title||'Remix';
+    $('playerSub').textContent='Dropbox · '+(r.genre||'Audio');
+    $('playerDock').classList.remove('hide');
+    await audio.play();
   }catch(e){alert('No se pudo reproducir: '+(e.message||e));}
 }
-$('playerToggle').onclick=()=>{if(!audio.src)return;if(audio.paused)audio.play().then(()=>$('playerToggle').textContent='Ⅱ').catch(e=>alert(e.message));else audio.pause();};
-audio.addEventListener('play',()=>{$('playerToggle').textContent='Ⅱ';});
-audio.addEventListener('pause',()=>{$('playerToggle').textContent='▶';});
-audio.addEventListener('timeupdate',drawWave);audio.addEventListener('loadedmetadata',drawWave);audio.addEventListener('ended',()=>{$('playerToggle').textContent='▶';});
-wave.addEventListener('click',e=>{if(!audio.duration)return;const rect=wave.getBoundingClientRect();audio.currentTime=Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*audio.duration;drawWave();});
-window.addEventListener('resize',drawWave);
 
 // ---- Updates de Dropbox: descarga mensual completa en ZIP ----
 const monthNames=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
