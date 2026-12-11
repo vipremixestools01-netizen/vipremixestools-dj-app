@@ -171,6 +171,7 @@ function paint(r,d){
   else if(d.state==='error'){b.classList.add('err');b.textContent='Reintentar';b.title=d.error||'';r._busy=false;}
 }
 vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
+vip.on('catalog:progress',d=>{if(d&&d.media&&d.year){$('cnt').textContent='Dropbox '+d.year+' · '+(d.folders||0)+' carpetas · '+(d.count||0)+' archivos';}});
 vip.on('auth:changed',()=>route());
 vip.on('focus-search',()=>{if(!$('vMain').classList.contains('hide')){$('q').focus();$('q').select();}});
 
