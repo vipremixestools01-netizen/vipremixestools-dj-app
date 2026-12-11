@@ -164,25 +164,108 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
 });
 ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; byId = new Map(); dropboxCatalog = null; dropboxById = new Map(); lastState = 'out'; return { state: 'out' }; });
 
-async function loadDropboxCatalog() {
-  if (dropboxCatalog) return dropboxCatalog;
-  if (dropboxPromise) return dropboxPromise;
-  dropboxPromise = (async () => {
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) throw new Error('Inicia sesión de nuevo.');
-    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog?action=list', { headers: { Authorization: 'Bearer ' + session.access_token } });
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const dbxCacheDir = () => path.join(app.getPath('userData'), 'dropbox-catalog');
+function readDropboxYear(media, year) {
+  try {
+    const file = path.join(dbxCacheDir(), media + '-' + year + '.json');
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (saved && Date.now() - saved.savedAt < 15 * 60 * 1000 && Array.isArray(saved.items)) return saved.items;
+  } catch (_) {}
+  return null;
+}
+function writeDropboxYear(media, year, items) {
+  try {
+    fs.mkdirSync(dbxCacheDir(), { recursive: true });
+    fs.writeFileSync(path.join(dbxCacheDir(), media + '-' + year + '.json'), JSON.stringify({ savedAt: Date.now(), items }));
+  } catch (_) {}
+}
+async function dropboxRequest(media, folder, cursor) {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Inicia sesión de nuevo.');
+  const params = new URLSearchParams({ media });
+  if (cursor) params.set('cursor', cursor);
+  else params.set('path', folder);
+  let lastError;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await sleep(attempt ? Math.min(1200 * attempt, 6000) : 220);
+    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog?' + params.toString(), {
+      headers: { Authorization: 'Bearer ' + session.access_token }
+    });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || ('Dropbox respondió ' + r.status));
-    dropboxCatalog = (j.items || []).map(x => ({ id: 'dbx:' + x.id, title: x.label || x.name, artist: '', genre: x.genre || '', bpm: '', path: x.path, ext: x.ext, key: '', version: '', remix_type: '', edit_type: '', type: '', date: x.year || x.modified || '', source: 'dropbox', _s: norm([x.name, x.path, x.genre, x.year].join(' ')) }));
-    dropboxById = new Map(dropboxCatalog.map(t => [String(t.id), t]));
-    return dropboxCatalog;
-  })();
-  try { return await dropboxPromise; } finally { dropboxPromise = null; }
+    if (r.ok) return j;
+    lastError = new Error(j.error || ('Dropbox respondió ' + r.status));
+    if (![429, 500, 502, 503, 504].includes(r.status)) throw lastError;
+    const retry = Number(j.retry_after || r.headers.get('retry-after')) || 0;
+    await sleep(Math.max(retry * 1000, Math.min(1500 * (attempt + 1), 9000)));
+  }
+  throw lastError || new Error('Dropbox no respondió después de varios intentos.');
+}
+async function scanDropboxYear(media, year, rootFolders) {
+  const cached = readDropboxYear(media, year);
+  if (cached) return cached;
+  const yearFolder = rootFolders.find(p => path.posix.basename(p).trim() === String(year));
+  const queueFolders = [yearFolder || (media === 'video' ? '/vipremixestools.com/Video' : '/vipremixestools.com/Audio')];
+  const visited = new Set(), found = new Map();
+  while (queueFolders.length) {
+    const folder = queueFolders.shift();
+    if (!folder || visited.has(folder.toLowerCase())) continue;
+    visited.add(folder.toLowerCase());
+    let cursor = '';
+    do {
+      const pageData = await dropboxRequest(media, folder, cursor);
+      for (const sub of pageData.folders || []) {
+        const base = path.posix.basename(sub);
+        const yearInPath = String(sub).match(/(?:^|\/)(20\d{2})(?:\/|$)/);
+        if (!yearInPath || yearInPath[1] === String(year)) queueFolders.push(sub);
+      }
+      for (const x of pageData.items || []) {
+        if (String(x.year) !== String(year)) continue;
+        const item = {
+          id: 'dbx:' + x.id, title: x.label || x.name, artist: '', genre: x.genre || '',
+          bpm: '', path: x.path, ext: x.ext, key: '', version: '', remix_type: '',
+          edit_type: '', type: '', date: x.year || x.modified || '', source: 'dropbox',
+          _s: norm([x.name, x.path, x.genre, x.year].join(' '))
+        };
+        found.set(String(item.id), item);
+      }
+      cursor = pageData.has_more ? pageData.cursor : '';
+      if (cursor) await sleep(220);
+    } while (cursor);
+    if (visited.size % 25 === 0) send('catalog:progress', { media, year, folders: visited.size, count: found.size });
+  }
+  const items = [...found.values()];
+  writeDropboxYear(media, year, items);
+  return items;
+}
+async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
+  const media = mode === 'video' ? 'video' : 'audio';
+  const years = yearFilter ? [String(yearFilter)] : Array.from({ length: 13 }, (_, i) => String(2014 + i));
+  const combined = [];
+  // Primero consulta la raíz una sola vez para localizar las carpetas anuales.
+  const root = media === 'video' ? '/vipremixestools.com/Video' : '/vipremixestools.com/Audio';
+  const rootData = await dropboxRequest(media, root, '');
+  const rootFolders = rootData.folders || [];
+  let rootCursor = rootData.has_more ? rootData.cursor : '';
+  while (rootCursor) {
+    const next = await dropboxRequest(media, root, rootCursor);
+    rootFolders.push(...(next.folders || []));
+    rootCursor = next.has_more ? next.cursor : '';
+  }
+  for (const year of years) {
+    if (Number(year) < 2014 || Number(year) > 2026) continue;
+    const items = await scanDropboxYear(media, year, rootFolders);
+    combined.push(...items);
+    send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true });
+  }
+  dropboxCatalog = combined;
+  dropboxById = new Map(combined.map(t => [String(t.id), t]));
+  return combined;
 }
 
 ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year, source }) => {
   if (!(await isMember())) return { denied: true };
-  const all = source === 'dropbox' ? await loadDropboxCatalog() : await loadCatalog();
+  const all = source === 'dropbox' ? await loadDropboxCatalog(year, mode) : await loadCatalog();
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
