@@ -267,7 +267,11 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   const media = mode === 'video' ? 'video' : 'audio';
   const loadKey = media + ':' + (yearFilter || 'all');
   if (dropboxCatalog && dropboxLoadedKey === loadKey) return dropboxCatalog;
-  if (dropboxPromise) return dropboxPromise;
+  if (dropboxPromise) {
+    if (dropboxLoadedKey === 'loading:' + loadKey) return dropboxPromise;
+    await dropboxPromise.catch(() => {});
+    return loadDropboxCatalog(yearFilter, mode);
+  }
   dropboxLoadedKey = 'loading:' + loadKey;
   dropboxPromise = performDropboxCatalogLoad(yearFilter, mode, media, loadKey);
   try { return await dropboxPromise; }
