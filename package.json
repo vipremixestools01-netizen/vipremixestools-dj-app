@@ -1,6 +1,6 @@
 {
   "name": "vipremixestools-dj",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "VIPREMIXESTOOLS DJ - buscador flotante de remixes para socios, para usar junto a Serato, VirtualDJ y rekordbox",
   "main": "main.js",
   "author": "VIPREMIXESTOOLS",
