@@ -197,7 +197,7 @@ async function load(append){
 }
 function reset(){st.offset=0;load(false);}
 $('genre').onchange=()=>{st.genre=$('genre').value;reset();};
-$('source').onchange=()=>{st.source=$('source').value;st.offset=0;st.genre='';st.year='';st.type='';$('genre').value='';$('year').value='';setType('');reset();};\n$('source').onchange=()=>{st.source=$('source').value;st.offset=0;st.genre='';st.year='';st.type='';$('genre').value='';$('year').value='';setType('');reset();};
+$('source').onchange=()=>{st.source=$('source').value;st.offset=0;st.genre='';st.year='';st.type='';$('genre').value='';$('year').value='';setType('');reset();};
 const yearSel=$('year');for(let y=2027;y>=2014;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);}
 yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';$('genre').value='';reset();};
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
