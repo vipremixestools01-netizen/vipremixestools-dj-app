@@ -203,7 +203,8 @@ async function dropboxRequest(media, folder, cursor) {
 }
 async function scanDropboxYear(media, year, rootFolders) {
   const cached = readDropboxYear(media, year);
-  if (cached) return cached;
+  // Descarta cachés antiguos que no guardaban el número de mes.
+  if (cached && cached.every(x => Object.prototype.hasOwnProperty.call(x, 'month'))) return cached;
   const yearFolder = rootFolders.find(p => path.posix.basename(p).trim() === String(year));
   const queueFolders = [yearFolder || (media === 'video' ? '/vipremixestools.com/Video' : '/vipremixestools.com/Audio')];
   const visited = new Set(), found = new Map();
