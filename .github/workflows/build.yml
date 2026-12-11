@@ -81,4 +81,4 @@ jobs:
           set -e
           test -n "$(find release-files -type f | head -1)"
           gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
-# [release] publicar instaladores v1.0.1
+# [release] publicar instaladores v1.0.7
