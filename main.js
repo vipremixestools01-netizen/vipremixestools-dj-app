@@ -11,7 +11,7 @@ const CFG = require('./config');
 
 let win, sb, settings = { downloadDir: null, alwaysOnTop: true }, settingsFile;
 let catalog = null, catalogPromise = null, byId = new Map();
-let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map();
+let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map(), dropboxLoadedKey = '';
 let lastState = 'out';
 
 // ---------- ajustes ----------
@@ -240,6 +240,10 @@ async function scanDropboxYear(media, year, rootFolders) {
 }
 async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   const media = mode === 'video' ? 'video' : 'audio';
+  const loadKey = media + ':' + (yearFilter || 'all');
+  if (dropboxCatalog && dropboxLoadedKey === loadKey) return dropboxCatalog;
+  if (dropboxPromise && dropboxLoadedKey === 'loading:' + loadKey) return dropboxPromise;
+  dropboxLoadedKey = 'loading:' + loadKey;
   const years = yearFilter ? [String(yearFilter)] : Array.from({ length: 13 }, (_, i) => String(2014 + i));
   const combined = [];
   // Primero consulta la raíz una sola vez para localizar las carpetas anuales.
@@ -260,6 +264,7 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   }
   dropboxCatalog = combined;
   dropboxById = new Map(combined.map(t => [String(t.id), t]));
+  dropboxLoadedKey = loadKey;
   return combined;
 }
 
