@@ -167,7 +167,7 @@ function row(it){
   const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
   tx.append(tt,sb);
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
-  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';
+  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video)play.style.display='none';
   const b=document.createElement('button');b.className='btn';
   actions.append(play,b);r.append(ic,tx,actions);
   play.onclick=()=>playTrack(r._it.id);
@@ -284,7 +284,7 @@ function renderUpdates(){
  });
 }
 $('updatesYear').onchange=()=>{$('updatesMonth').value='';loadUpdates();};
-$('updatesMonth').onchange=renderUpdates();
+$('updatesMonth').onchange=renderUpdates;
 vip.on('updates:progress',d=>{$('updatesStatus').textContent='Preparando '+d.year+' · '+monthNames[d.month-1]+': '+d.done+'/'+d.total+' · '+d.name;});
 
 // Playlists sincronizadas con la cuenta web
