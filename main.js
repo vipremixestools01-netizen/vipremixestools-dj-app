@@ -162,7 +162,7 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
   if (error) return { error: /invalid|credentials/i.test(error.message) ? 'Correo o contraseña incorrectos.' : error.message };
   const m = await membership(); lastState = m.state; return m;
 });
-ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; lastState = 'out'; return { state: 'out' }; });
+ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; byId = new Map(); dropboxCatalog = null; dropboxById = new Map(); lastState = 'out'; return { state: 'out' }; });
 
 async function loadDropboxCatalog() {
   if (dropboxCatalog) return dropboxCatalog;
@@ -194,7 +194,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year
   const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
   const genres = [...new Set(genreModeRows.map(t => String(t.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(t => source === 'dropbox' ? ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: false }) : toItem(t)), offset: off, genres };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(t => source === 'dropbox' ? ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) }) : toItem(t)), offset: off, genres };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
