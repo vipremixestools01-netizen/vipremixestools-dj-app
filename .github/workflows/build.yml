@@ -37,6 +37,11 @@ jobs:
           node-version: 20
       - name: Instalar dependencias
         run: npm install
+      - name: Validar JavaScript antes de compilar
+        run: |
+          node --check main.js
+          node --check preload.js
+          node -e "const fs=require('fs');const vm=require('vm');const h=fs.readFileSync('renderer.html','utf8');const s=[...h.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(x=>x[1]).join('\\n');if(!s)throw new Error('No se encontró el JavaScript del renderer');new vm.Script(s);console.log('JavaScript del renderer válido');"
       - name: Preparar iconos nativos
         run: |
           npm install --no-save sharp
