@@ -290,9 +290,9 @@ ipcMain.handle('catalog:play', async (_e, id) => {
 ipcMain.handle('catalog:updates', async (_e, year) => {
   if (!(await isMember())) return { denied: true };
   const all = await loadDropboxCatalog('', 'audio');
-  const selectedYear = String(year || '');
-  const rows = all.filter(t => (!selectedYear || String(t.date || '').slice(0,4) === selectedYear) && Number(t.month) >= 1 && Number(t.month) <= 12);
   const years = [...new Set(all.filter(t => Number(t.month) >= 1 && Number(t.month) <= 12).map(t => String(t.date || '').slice(0,4)).filter(Boolean))].sort().reverse();
+  const selectedYear = String(year || years[0] || '');
+  const rows = all.filter(t => String(t.date || '').slice(0,4) === selectedYear && Number(t.month) >= 1 && Number(t.month) <= 12);
   const months = Array.from({length:12}, (_,i) => {
     const items = rows.filter(t => Number(t.month) === i + 1);
     return { month: i + 1, count: items.length, genres: [...new Set(items.map(t => t.genre).filter(Boolean))].sort() };
