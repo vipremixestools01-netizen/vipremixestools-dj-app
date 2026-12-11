@@ -12,6 +12,7 @@ const CFG = require('./config');
 let win, sb, settings = { downloadDir: null, alwaysOnTop: true }, settingsFile;
 let catalog = null, catalogPromise = null, byId = new Map();
 let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map();
+let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map();
 let lastState = 'out';
 
 // ---------- ajustes ----------
@@ -106,6 +107,14 @@ function pump() {
 }
 async function downloadUrl(t, filename) {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
+  if (t.source === 'dropbox') {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Inicia sesión de nuevo.');
+    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'link', path: t.path }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url) throw new Error(j.error || ('Dropbox respondió ' + r.status));
+    return j.url;
+  }
   if (t.path.startsWith('b2/')) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) throw new Error('Inicia sesión de nuevo.');
@@ -121,7 +130,7 @@ async function downloadUrl(t, filename) {
   return data.signedUrl;
 }
 async function downloadOne(id) {
-  const t = byId.get(String(id)); if (!t) throw new Error('Canción no encontrada.');
+  const t = String(id).startsWith('dbx:') ? dropboxById.get(String(id)) : byId.get(String(id)); if (!t) throw new Error('Canción no encontrada.');
   const target = targetFor(t);
   if (fs.existsSync(target)) { send('dl', { id, state: 'done' }); return; }
   send('dl', { id, state: 'start' });
@@ -156,9 +165,25 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
 });
 ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; lastState = 'out'; return { state: 'out' }; });
 
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year }) => {
+async function loadDropboxCatalog() {
+  if (dropboxCatalog) return dropboxCatalog;
+  if (dropboxPromise) return dropboxPromise;
+  dropboxPromise = (async () => {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Inicia sesión de nuevo.');
+    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog?action=list', { headers: { Authorization: 'Bearer ' + session.access_token } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || ('Dropbox respondió ' + r.status));
+    dropboxCatalog = (j.items || []).map(x => ({ id: 'dbx:' + x.id, title: x.label || x.name, artist: '', genre: x.genre || '', bpm: '', path: x.path, ext: x.ext, key: '', version: '', remix_type: '', edit_type: '', type: '', date: x.year || x.modified || '', source: 'dropbox', _s: norm([x.name, x.path, x.genre, x.year].join(' ')) }));
+    dropboxById = new Map(dropboxCatalog.map(t => [String(t.id), t]));
+    return dropboxCatalog;
+  })();
+  try { return await dropboxPromise; } finally { dropboxPromise = null; }
+}
+
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year, source }) => {
   if (!(await isMember())) return { denied: true };
-  const all = await loadCatalog();
+  const all = source === 'dropbox' ? await loadDropboxCatalog() : await loadCatalog();
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
@@ -174,7 +199,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
-  try { if (!catalog) await loadCatalog(); if (!(await isMember())) { send('auth:changed'); return; } enqueue(id); }
+  try { if (String(id).startsWith('dbx:')) { if (!dropboxCatalog) await loadDropboxCatalog(); if (!(await isMember())) { send('auth:changed'); return; } enqueue(id); return; } if (!catalog) await loadCatalog(); if (!(await isMember())) { send('auth:changed'); return; } enqueue(id); }
   catch (e) { send('dl', { id, state: 'error', error: e.message }); }
 });
 ipcMain.on('file:drag', (e, id) => {
