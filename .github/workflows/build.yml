@@ -65,7 +65,7 @@ jobs:
           retention-days: 30
   release:
     name: Publicar Release
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
+    if: always() && needs.build.result == 'success'
     needs: build
     runs-on: ubuntu-latest
     steps:
