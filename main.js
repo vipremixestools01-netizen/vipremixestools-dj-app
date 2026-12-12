@@ -165,6 +165,18 @@ ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = n
 // ---------- catálogo Dropbox compartido ----------
 // La app lee el mismo índice publicado por el administrador en el servidor.
 // No escanea las 205 mil rutas de Dropbox desde cada computadora.
+const GENRES = ['Latino','Bachata','Cubatón','Cumbia','Dancehall','Dembow','Reggaeton','Electro','Guaracha','Merengue','Típico','Moombahton','Hip Hop','Reggae','Techno','Transición','SEGWAY','Trap','Rock','Salsa','Afro House','Tech House','Amapiano','Mashup','House','Latin House','Open Show'];
+const genreKey = value => norm(value).replace(/[^a-z0-9]/g, '');
+const genreMap = new Map(GENRES.map(value => [genreKey(value), value]));
+function canonicalGenre(value) { return genreMap.get(genreKey(value)) || ''; }
+
+async function sharedDropboxYears(media) {
+  const response = await fetch(CFG.SITE + '/.netlify/functions/dropbox-shared-catalog?action=years&media=' + encodeURIComponent(media), { headers: { 'Cache-Control': 'no-cache' } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !Array.isArray(data.years)) throw new Error(data.error || 'No se pudieron consultar los años publicados.');
+  return data.years.map(x => String(x.year || '')).filter(Boolean);
+}
+
 async function sharedDropboxYear(media, year) {
   const items = [];
   let offset = 0;
@@ -176,14 +188,14 @@ async function sharedDropboxYear(media, year) {
     const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || ('Catálogo compartido respondió ' + response.status + ' para ' + year));
-    if (!Array.isArray(data.items)) {
-      throw new Error('El índice compartido de ' + year + ' no está disponible. Entra como administrador en la web y publica ese año una sola vez.');
-    }
+    if (!Array.isArray(data.items)) throw new Error('El índice compartido de ' + year + ' no está publicado o todavía no está completo.');
     if (total === null) total = Math.max(0, Number(data.total) || 0);
+    if (data.items.length === 0 && offset < total) throw new Error('El catálogo de ' + year + ' está incompleto. Vuelve a sincronizar ese año desde el administrador.');
     items.push(...data.items);
     const next = data.nextOffset;
-    offset = next === null || next === undefined ? total : Number(next);
-    if (!Number.isFinite(offset) || offset < 0) throw new Error('Respuesta inválida del catálogo compartido (' + year + ').');
+    const nextOffset = next === null || next === undefined ? total : Number(next);
+    if (!Number.isFinite(nextOffset) || nextOffset < 0 || (nextOffset <= offset && offset < total)) throw new Error('La paginación del catálogo ' + year + ' no avanzó correctamente.');
+    offset = nextOffset;
   } while (offset < total);
 
   return items.map(x => {
@@ -197,7 +209,7 @@ async function sharedDropboxYear(media, year) {
       id: 'dbx:' + id,
       title: x.label || x.name || 'Sin título',
       artist: x.artist || '',
-      genre: x.genre || '',
+      genre: canonicalGenre(x.genre || ''),
       month: Number(x.month) || 0,
       bpm: x.bpm || '',
       path: filePath,
@@ -216,15 +228,10 @@ async function sharedDropboxYear(media, year) {
 }
 
 async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
-  const years = yearFilter ? [String(yearFilter)] : Array.from({ length: 13 }, (_, i) => String(2014 + i));
-  const yearResults = await Promise.all(years.map(year => {
-    if (Number(year) < 2014 || Number(year) > 2026) return Promise.resolve([]);
-    return sharedDropboxYear(media, year).then(items => {
-      send('catalog:progress', { media, year, folders: 0, count: items.length, complete: true, shared: true });
-      return items;
-    });
-  }));
-  const combined = yearResults.flat();
+  const year = String(yearFilter);
+  if (Number(year) < 2014 || Number(year) > 2026) return [];
+  const combined = await sharedDropboxYear(media, year);
+  send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true, shared: true });
   dropboxCatalog = combined;
   dropboxById = new Map(combined.map(t => [String(t.id), t]));
   dropboxLoadedKey = loadKey;
@@ -233,7 +240,12 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
 
 async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   const media = mode === 'video' ? 'video' : 'audio';
-  const loadKey = media + ':' + (yearFilter || 'all');
+  if (!yearFilter) {
+    const years = await sharedDropboxYears(media);
+    yearFilter = years[0] || '';
+    if (!yearFilter) throw new Error('Todavía no hay años publicados para este catálogo.');
+  }
+  const loadKey = media + ':' + String(yearFilter);
   if (dropboxCatalog && dropboxLoadedKey === loadKey) return dropboxCatalog;
   if (dropboxPromise) {
     if (dropboxLoadedKey === 'loading:' + loadKey) return dropboxPromise;
@@ -261,23 +273,25 @@ ipcMain.handle('catalog:play', async (_e, id) => {
   const url = await downloadUrl(t, '');
   return { url, title: t.title || t.label || 'VIPREMIXESTOOLS', genre: t.genre || '' };
 });
+ipcMain.handle('catalog:years', async (_e, mode) => {
+  if (!(await isMember())) return { denied: true };
+  const media = mode === 'video' ? 'video' : 'audio';
+  const years = await sharedDropboxYears(media);
+  return { years, defaultYear: years[0] || '' };
+});
 ipcMain.handle('catalog:updates', async (_e, year) => {
   if (!(await isMember())) return { denied: true };
-  const all = await loadDropboxCatalog('', 'audio');
-  const years = [...new Set(all.filter(t => Number(t.month) >= 1 && Number(t.month) <= 12).map(t => String(t.date || '').slice(0,4)).filter(Boolean))].sort().reverse();
+  const years = await sharedDropboxYears('audio');
   const selectedYear = String(year || years[0] || '');
-  const rows = all.filter(t => String(t.date || '').slice(0,4) === selectedYear && Number(t.month) >= 1 && Number(t.month) <= 12);
-  const months = Array.from({length:12}, (_,i) => {
-    const items = rows.filter(t => Number(t.month) === i + 1);
-    return { month: i + 1, count: items.length, genres: [...new Set(items.map(t => t.genre).filter(Boolean))].sort() };
-  }).filter(x => x.count);
-  return { years, months };
+  if (!selectedYear) return { years, count: 0, genres: [] };
+  const all = await loadDropboxCatalog(selectedYear, 'audio');
+  return { years, count: all.length, genres: [...new Set(all.map(t => t.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')) };
 });
-ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
+ipcMain.handle('catalog:downloadYearZip', async (_e, year) => {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
   const all = await loadDropboxCatalog(String(year), 'audio');
-  const list = all.filter(t => Number(t.month) === Number(month));
-  if (!list.length) throw new Error('No hay canciones de Dropbox en ese mes.');
+  const list = all.filter(t => !isVideo(t.ext));
+  if (!list.length) throw new Error('No hay canciones publicadas para ese año.');
   const files = [], used = new Set();
   const safe = value => String(value || 'Track').replace(/[\\/:*?"<>|\\r\\n]/g, '_').replace(/\\s+/g, ' ').trim().slice(0,140) || 'Track';
   for (let i=0;i<list.length;i++) {
@@ -286,16 +300,16 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
     const base=safe(t.title || 'Track'); let filename=base+'.'+ext, n=2;
     while(used.has((folder+'/'+filename).toLowerCase())) filename=base+' ('+(n++)+').'+ext;
     used.add((folder+'/'+filename).toLowerCase());
-    send('updates:progress',{year,month,done:i+1,total:list.length,name:filename});
+    send('updates:progress',{year,done:i+1,total:list.length,name:filename});
     const url=await downloadUrl(t, filename);
     const response=await fetch(url);
     if(!response.ok) throw new Error('Falló la descarga de '+filename+' ('+response.status+').');
     files.push({name:folder+'/'+filename,data:Buffer.from(await response.arrayBuffer())});
   }
   const zip=makeZip(files);
-  return {name:'VIPREMIXESTOOLS_'+year+'_'+String(month).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
+  return {name:'VIPREMIXESTOOLS_UPDATES_'+year+'.zip',data:zip.toString('base64'),count:files.length};
 });
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year, source }) => {
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, source }) => {
   if (!(await isMember())) return { denied: true };
   const all = await loadDropboxCatalog(year, mode);
   const tokens = norm(q).split(/\s+/).filter(Boolean);
@@ -303,13 +317,15 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
     (!type || editTypeOf(t) === norm(type)) &&
     (!genre || norm(t.genre) === norm(genre)) &&
+    (!remixType || norm(t.remix_type || t.type) === norm(remixType)) &&
     (!year || String(t.date || '').slice(0,4) === String(year)) &&
     tokens.every(k => t._s.includes(k))
   );
   const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
-  const genres = [...new Set(genreModeRows.map(t => String(t.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const genres = GENRES.slice();
+  const remixTypes = [...new Set(genreModeRows.map(t => String(t.remix_type || t.type || '').trim()).filter(Boolean).filter(v => !['clean','dirty'].includes(norm(v))))].sort((a,b)=>a.localeCompare(b,'es'));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres, remixTypes };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
