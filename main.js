@@ -164,100 +164,68 @@ ipcMain.handle('auth:login', async (_e, email, password) => {
 });
 ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = null; byId = new Map(); dropboxCatalog = null; dropboxById = new Map(); lastState = 'out'; return { state: 'out' }; });
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-const dbxCacheDir = () => path.join(app.getPath('userData'), 'dropbox-catalog');
-function readDropboxYear(media, year) {
-  try {
-    const file = path.join(dbxCacheDir(), media + '-' + year + '.json');
-    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (saved && Date.now() - saved.savedAt < 15 * 60 * 1000 && Array.isArray(saved.items)) return saved.items;
-  } catch (_) {}
-  return null;
+// ---------- catálogo Dropbox compartido ----------
+// La app lee el mismo índice publicado por el administrador en el servidor.
+// No escanea las 205 mil rutas de Dropbox desde cada computadora.
+async function sharedDropboxYear(media, year) {
+  const items = [];
+  let offset = 0;
+  let total = null;
+  do {
+    const url = CFG.SITE + '/.netlify/functions/dropbox-shared-catalog?media=' +
+      encodeURIComponent(media) + '&year=' + encodeURIComponent(year) +
+      '&offset=' + offset + '&limit=1000';
+    const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || ('Catálogo compartido respondió ' + response.status + ' para ' + year));
+    if (!Array.isArray(data.items)) {
+      throw new Error('El índice compartido de ' + year + ' no está disponible. Entra como administrador en la web y publica ese año una sola vez.');
+    }
+    if (total === null) total = Math.max(0, Number(data.total) || 0);
+    items.push(...data.items);
+    const next = data.nextOffset;
+    offset = next === null || next === undefined ? total : Number(next);
+    if (!Number.isFinite(offset) || offset < 0) throw new Error('Respuesta inválida del catálogo compartido (' + year + ').');
+  } while (offset < total);
+
+  return items.map(x => {
+    const filePath = String(x.path || '');
+    const extFromPath = filePath.includes('.') ? filePath.split('.').pop().toLowerCase() : 'mp3';
+    const ext = String(x.ext || extFromPath || 'mp3').toLowerCase().replace(/^\./, '');
+    const itemYear = String(x.year || year);
+    const id = String(x.id || filePath || (itemYear + ':' + (x.name || x.label || '')));
+    const item = {
+      id: 'dbx:' + id,
+      title: x.label || x.name || 'Sin título',
+      artist: x.artist || '',
+      genre: x.genre || '',
+      month: Number(x.month) || 0,
+      bpm: x.bpm || '',
+      path: filePath,
+      ext,
+      key: x.key || x.musical_key || '',
+      version: x.version || x.remix_type || '',
+      remix_type: x.remix_type || '',
+      edit_type: x.edit_type || '',
+      type: x.type || '',
+      date: itemYear,
+      source: 'dropbox',
+      _s: norm([x.label, x.name, x.artist, x.remixer, x.genre, x.bpm, x.key, x.musical_key, x.version, filePath, itemYear, x.month].filter(Boolean).join(' '))
+    };
+    return item;
+  }).filter(item => item.path);
 }
-function writeDropboxYear(media, year, items) {
-  try {
-    fs.mkdirSync(dbxCacheDir(), { recursive: true });
-    fs.writeFileSync(path.join(dbxCacheDir(), media + '-' + year + '.json'), JSON.stringify({ savedAt: Date.now(), items }));
-  } catch (_) {}
-}
-async function dropboxRequest(media, folder, cursor) {
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) throw new Error('Inicia sesión de nuevo.');
-  const params = new URLSearchParams({ media });
-  if (cursor) params.set('cursor', cursor);
-  else params.set('path', folder);
-  let lastError;
-  for (let attempt = 0; attempt < 6; attempt++) {
-    await sleep(attempt ? Math.min(1200 * attempt, 6000) : 220);
-    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog?' + params.toString(), {
-      headers: { Authorization: 'Bearer ' + session.access_token }
-    });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) return j;
-    lastError = new Error(j.error || ('Dropbox respondió ' + r.status));
-    if (![429, 500, 502, 503, 504].includes(r.status)) throw lastError;
-    const retry = Number(j.retry_after || r.headers.get('retry-after')) || 0;
-    await sleep(Math.max(retry * 1000, Math.min(1500 * (attempt + 1), 9000)));
-  }
-  throw lastError || new Error('Dropbox no respondió después de varios intentos.');
-}
-async function scanDropboxYear(media, year, rootFolders) {
-  const cached = readDropboxYear(media, year);
-  // Descarta cachés antiguos que no guardaban el número de mes.
-  if (cached && cached.every(x => Object.prototype.hasOwnProperty.call(x, 'month'))) return cached;
-  const yearFolder = rootFolders.find(p => path.posix.basename(p).trim() === String(year));
-  const queueFolders = [yearFolder || (media === 'video' ? '/vipremixestools.com/Video' : '/vipremixestools.com/Audio')];
-  const visited = new Set(), found = new Map();
-  while (queueFolders.length) {
-    const folder = queueFolders.shift();
-    if (!folder || visited.has(folder.toLowerCase())) continue;
-    visited.add(folder.toLowerCase());
-    let cursor = '';
-    do {
-      const pageData = await dropboxRequest(media, folder, cursor);
-      for (const sub of pageData.folders || []) {
-        const base = path.posix.basename(sub);
-        const yearInPath = String(sub).match(/(?:^|\/)(20\d{2})(?:\/|$)/);
-        if (!yearInPath || yearInPath[1] === String(year)) queueFolders.push(sub);
-      }
-      for (const x of pageData.items || []) {
-        if (String(x.year) !== String(year)) continue;
-        const item = {
-          id: 'dbx:' + x.id, title: x.label || x.name, artist: '', genre: x.genre || '', month: Number(x.month) || 0,
-          bpm: '', path: x.path, ext: x.ext, key: '', version: '', remix_type: '',
-          edit_type: '', type: '', date: x.year || x.modified || '', source: 'dropbox',
-          _s: norm([x.name, x.path, x.genre, x.year].join(' '))
-        };
-        found.set(String(item.id), item);
-      }
-      cursor = pageData.has_more ? pageData.cursor : '';
-      if (cursor) await sleep(220);
-    } while (cursor);
-    if (visited.size % 25 === 0) send('catalog:progress', { media, year, folders: visited.size, count: found.size });
-  }
-  const items = [...found.values()];
-  writeDropboxYear(media, year, items);
-  return items;
-}
+
 async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   const years = yearFilter ? [String(yearFilter)] : Array.from({ length: 13 }, (_, i) => String(2014 + i));
-  const combined = [];
-  // Primero consulta la raíz una sola vez para localizar las carpetas anuales.
-  const root = media === 'video' ? '/vipremixestools.com/Video' : '/vipremixestools.com/Audio';
-  const rootData = await dropboxRequest(media, root, '');
-  const rootFolders = rootData.folders || [];
-  let rootCursor = rootData.has_more ? rootData.cursor : '';
-  while (rootCursor) {
-    const next = await dropboxRequest(media, root, rootCursor);
-    rootFolders.push(...(next.folders || []));
-    rootCursor = next.has_more ? next.cursor : '';
-  }
-  for (const year of years) {
-    if (Number(year) < 2014 || Number(year) > 2026) continue;
-    const items = await scanDropboxYear(media, year, rootFolders);
-    combined.push(...items);
-    send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true });
-  }
+  const yearResults = await Promise.all(years.map(year => {
+    if (Number(year) < 2014 || Number(year) > 2026) return Promise.resolve([]);
+    return sharedDropboxYear(media, year).then(items => {
+      send('catalog:progress', { media, year, folders: 0, count: items.length, complete: true, shared: true });
+      return items;
+    });
+  }));
+  const combined = yearResults.flat();
   dropboxCatalog = combined;
   dropboxById = new Map(combined.map(t => [String(t.id), t]));
   dropboxLoadedKey = loadKey;
@@ -276,7 +244,14 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   dropboxLoadedKey = 'loading:' + loadKey;
   dropboxPromise = performDropboxCatalogLoad(yearFilter, mode, media, loadKey);
   try { return await dropboxPromise; }
-  finally { dropboxPromise = null; }
+  catch (error) {
+    dropboxLoadedKey = '';
+    dropboxCatalog = null;
+    dropboxById = new Map();
+    throw error;
+  } finally {
+    dropboxPromise = null;
+  }
 }
 
 ipcMain.handle('catalog:play', async (_e, id) => {
