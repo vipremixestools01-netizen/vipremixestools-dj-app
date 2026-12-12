@@ -106,20 +106,25 @@ function pump() {
 }
 async function downloadUrl(t, filename) {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
-  if (!t || t.source !== 'dropbox') throw new Error('Este archivo no pertenece al catálogo de Dropbox. Vuelve a cargar el catálogo.');
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) throw new Error('Inicia sesión de nuevo.');
-  const dropboxPath = String(t.path || '').trim().replace(/\\/g, '/');
-  if (!dropboxPath) throw new Error('Dropbox no recibió la ruta del archivo.');
-  const normalizedPath = dropboxPath.startsWith('/') ? dropboxPath : '/' + dropboxPath;
-  const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-    body: JSON.stringify({ action: 'link', path: normalizedPath, filename: filename || undefined })
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.url) throw new Error(j.error || ('Dropbox respondió ' + r.status));
-  return j.url;
+  if (t && t.source === 'dropbox') {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Inicia sesión de nuevo.');
+    const dropboxPath = String(t.path || '').trim().replace(/\\/g, '/');
+    if (!dropboxPath) throw new Error('Dropbox no recibió la ruta del archivo.');
+    const normalizedPath = dropboxPath.startsWith('/') ? dropboxPath : '/' + dropboxPath;
+    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+      body: JSON.stringify({ action: 'link', path: normalizedPath, filename: filename || undefined })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.url) throw new Error(j.error || ('Dropbox respondió ' + r.status));
+    return j.url;
+  }
+  // Compatibilidad de playlists antiguas guardadas en Supabase; el catálogo principal usa Dropbox.
+  const { data, error } = await sb.storage.from(CFG.BUCKET).createSignedUrl(t.path, 120, { download: filename });
+  if (error) throw new Error(error.message);
+  return data.signedUrl;
 }
 async function downloadOne(id) {
   const t = String(id).startsWith('dbx:') ? dropboxById.get(String(id)) : byId.get(String(id)); if (!t) throw new Error('Canción no encontrada.');
