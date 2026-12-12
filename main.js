@@ -317,7 +317,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
   const selectedYear = String(year || '');
   const selectedMonth = Number(month);
-  if (!/^20\\d{2}$/.test(selectedYear) || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos.');
+  if (!/^20\d{2}$/.test(selectedYear) || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos.');
   // No usa ni reemplaza la selección/año que está abierto en el catálogo principal.
   const all = await sharedDropboxYear('audio', selectedYear);
   const list = all.filter(t => Number(t.month) === selectedMonth && !isVideo(t.ext));
