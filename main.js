@@ -303,17 +303,27 @@ ipcMain.handle('catalog:updates', async (_e, year) => {
   if (!(await isMember())) return { denied: true };
   const years = await sharedDropboxYears('audio');
   const selectedYear = String(year || years[0] || '');
-  if (!selectedYear) return { years, count: 0, genres: [] };
-  const all = await loadDropboxCatalog(selectedYear, 'audio');
-  return { years, count: all.length, genres: [...new Set(all.map(t => t.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')) };
+  if (!selectedYear) return { years, months: [] };
+  // Sesión independiente: consulta el índice compartido sin modificar el catálogo principal.
+  const all = await sharedDropboxYear('audio', selectedYear);
+  const months = Array.from({length:12}, (_,i) => {
+    const month = i + 1;
+    const items = all.filter(t => Number(t.month) === month);
+    return { month, count: items.length, genres: [...new Set(items.map(t => t.genre).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')) };
+  }).filter(x => x.count > 0);
+  return { years, months };
 });
-ipcMain.handle('catalog:downloadYearZip', async (_e, year) => {
+ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
-  const all = await loadDropboxCatalog(String(year), 'audio');
-  const list = all.filter(t => !isVideo(t.ext));
-  if (!list.length) throw new Error('No hay canciones publicadas para ese año.');
+  const selectedYear = String(year || '');
+  const selectedMonth = Number(month);
+  if (!/^20\\d{2}$/.test(selectedYear) || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos.');
+  // No usa ni reemplaza la selección/año que está abierto en el catálogo principal.
+  const all = await sharedDropboxYear('audio', selectedYear);
+  const list = all.filter(t => Number(t.month) === selectedMonth && !isVideo(t.ext));
+  if (!list.length) throw new Error('No hay canciones publicadas para ese mes.');
   const files = [], used = new Set();
-  const safe = value => String(value || 'Track').replace(/[\\/:*?"<>|\\r\\n]/g, '_').replace(/\\s+/g, ' ').trim().slice(0,140) || 'Track';
+  const safe = value => String(value || 'Track').replace(/[\\\\/:*?"<>|\\r\\n]/g, '_').replace(/\\s+/g, ' ').trim().slice(0,140) || 'Track';
   let nextIndex = 0, completed = 0;
   async function downloadWorker() {
     while (true) {
@@ -329,12 +339,12 @@ ipcMain.handle('catalog:downloadYearZip', async (_e, year) => {
       if(!response.ok) throw new Error('Falló la descarga de '+filename+' ('+response.status+').');
       files[i]={name:folder+'/'+filename,data:Buffer.from(await response.arrayBuffer())};
       completed++;
-      send('updates:progress',{year,done:completed,total:list.length,name:filename});
+      send('updates:progress',{year:selectedYear,month:selectedMonth,done:completed,total:list.length,name:filename});
     }
   }
   await Promise.all(Array.from({length:Math.min(6,list.length)},()=>downloadWorker()));
   const zip=makeZip(files);
-  return {name:'VIPREMIXESTOOLS_UPDATES_'+year+'.zip',data:zip.toString('base64'),count:files.length};
+  return {name:'VIPREMIXESTOOLS_UPDATES_'+selectedYear+'_'+String(selectedMonth).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
 });
 ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, source }) => {
   if (!(await isMember())) return { denied: true };
