@@ -293,18 +293,25 @@ ipcMain.handle('catalog:downloadYearZip', async (_e, year) => {
   if (!list.length) throw new Error('No hay canciones publicadas para ese año.');
   const files = [], used = new Set();
   const safe = value => String(value || 'Track').replace(/[\\/:*?"<>|\\r\\n]/g, '_').replace(/\\s+/g, ' ').trim().slice(0,140) || 'Track';
-  for (let i=0;i<list.length;i++) {
-    const t=list[i], folder=safe(t.genre || 'Sin género');
-    const ext=String(t.ext || 'mp3').toLowerCase().replace(/[^a-z0-9]/g,'') || 'mp3';
-    const base=safe(t.title || 'Track'); let filename=base+'.'+ext, n=2;
-    while(used.has((folder+'/'+filename).toLowerCase())) filename=base+' ('+(n++)+').'+ext;
-    used.add((folder+'/'+filename).toLowerCase());
-    send('updates:progress',{year,done:i+1,total:list.length,name:filename});
-    const url=await downloadUrl(t, filename);
-    const response=await fetch(url);
-    if(!response.ok) throw new Error('Falló la descarga de '+filename+' ('+response.status+').');
-    files.push({name:folder+'/'+filename,data:Buffer.from(await response.arrayBuffer())});
+  let nextIndex = 0, completed = 0;
+  async function downloadWorker() {
+    while (true) {
+      const i = nextIndex++;
+      if (i >= list.length) return;
+      const t=list[i], folder=safe(t.genre || 'Sin género');
+      const ext=String(t.ext || 'mp3').toLowerCase().replace(/[^a-z0-9]/g,'') || 'mp3';
+      const base=safe(t.title || 'Track'); let filename=base+'.'+ext, n=2;
+      while(used.has((folder+'/'+filename).toLowerCase())) filename=base+' ('+(n++)+').'+ext;
+      used.add((folder+'/'+filename).toLowerCase());
+      const url=await downloadUrl(t, filename);
+      const response=await fetch(url);
+      if(!response.ok) throw new Error('Falló la descarga de '+filename+' ('+response.status+').');
+      files[i]={name:folder+'/'+filename,data:Buffer.from(await response.arrayBuffer())};
+      completed++;
+      send('updates:progress',{year,done:completed,total:list.length,name:filename});
+    }
   }
+  await Promise.all(Array.from({length:Math.min(6,list.length)},()=>downloadWorker()));
   const zip=makeZip(files);
   return {name:'VIPREMIXESTOOLS_UPDATES_'+year+'.zip',data:zip.toString('base64'),count:files.length};
 });
