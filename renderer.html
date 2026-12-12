@@ -132,7 +132,7 @@ async function route(m){
   if(!selectedMode){show('vLanding');return;}
   try{
     m=m||await vip.status();
-    if(m.state==='member'){$('lerr').textContent='';show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);reset();}
+    if(m.state==='member'){$('lerr').textContent='';show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);try{await initCatalogYears();reset();}catch(e){$('list').innerHTML='<div class="msg">No se pudieron consultar los años del catálogo: '+String(e.message||e)+'</div>';}}
     else if(m.state==='nomember'){show('vGate');$('gmsg').textContent='Tu cuenta ('+m.email+') no tiene membresía activa. Esta app es solo para socios.';}
     else if(m.state==='error'){show('vLogin');$('lerr').textContent='No se pudo verificar tu acceso. Comprueba tu conexión e inténtalo de nuevo.';}
     else {show('vLogin');$('lerr').textContent='';}
@@ -191,7 +191,7 @@ async function load(append){
   if(append&&(appendLoading||st.offset>=st.total))return;
   const request=++searchRequest;
   if(append)appendLoading=true;else appendLoading=false;
-  const query={q:st.q,type:st.type,genre:st.genre,year:st.year,mode:selectedMode,source:st.source||'supabase',offset:append?st.offset:0};
+  const query={q:st.q,type:st.type,genre:st.genre,remixType:st.remixType,year:st.year,mode:selectedMode,source:'dropbox',offset:append?st.offset:0};
   const r=await vip.search(query).catch(()=>({error:1}));
   // Ignora respuestas antiguas: al cambiar CLEAN/DIRTY o género gana siempre el último filtro elegido.
   if(request!==searchRequest)return;
@@ -201,6 +201,7 @@ async function load(append){
   if(r.error){list.innerHTML='<div class="msg">No se pudo cargar el catálogo. Revisa tu conexión.</div>';$('cnt').textContent='—';return;}
   if(!append){list.innerHTML='';rows.clear();list.scrollTop=0;}
   if(r.genres){const sel=$('genre');sel.innerHTML='<option value="">Todos los géneros</option>';r.genres.forEach(g=>{const o=document.createElement('option');o.value=g;o.textContent=g;sel.appendChild(o);});if(!r.genres.includes(st.genre))st.genre='';sel.value=st.genre;}
+  if(r.remixTypes){const sel=$('remixType');const keep=st.remixType;sel.innerHTML='<option value="">Todos los tipos</option>';r.remixTypes.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);});if(!r.remixTypes.includes(keep))st.remixType='';sel.value=st.remixType;}
   r.items.forEach(it=>list.appendChild(row(it)));
   st.offset=r.offset+r.items.length;st.total=r.total;
   $('cnt').textContent=r.total+(selectedMode==='video'?' videos':' remixes');
@@ -208,9 +209,18 @@ async function load(append){
 }
 function reset(){st.offset=0;load(false);}
 $('genre').onchange=()=>{st.genre=$('genre').value;reset();};
-$('source').onchange=()=>{st.source=$('source').value;st.offset=0;st.genre='';st.year='';st.type='';$('genre').value='';$('year').value='';setType('');reset();};
-const yearSel=$('year');for(let y=2027;y>=2014;y--){const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);}
-yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';$('genre').value='';reset();};
+$('remixType').onchange=()=>{st.remixType=$('remixType').value;reset();};
+const yearSel=$('year');
+async function initCatalogYears(){
+  const r=await vip.years(selectedMode);
+  if(r.denied){route();return;}
+  const years=r.years||[];
+  yearSel.innerHTML='<option value="">Año</option>';
+  years.forEach(y=>{const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);});
+  st.year=String(r.defaultYear||years[0]||'');
+  yearSel.value=st.year;
+}
+yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';st.remixType='';$('genre').value='';$('remixType').value='';reset();};
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
 $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200&&st.offset<st.total)load(true);});
 
