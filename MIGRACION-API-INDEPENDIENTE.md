@@ -1,40 +1,40 @@
-# Migración de VIPREMIXESTOOLS DJ a API independiente
+# Migración de VIPREMIXESTOOLS DJ a API independiente con Dropbox
 
 ## Estado
-Se creó la rama aislada `migration/independent-api-dropbox-central`. No se han cambiado archivos de producción ni la rama `main`.
+Rama aislada: `migration/independent-api-dropbox-central`. No se modifican `main`, el instalador distribuido ni la web en producción.
 
 ## Dependencias actuales confirmadas
 - `config.js` define `SITE: https://vipremixestools.com`.
-- `main.js` usa Supabase directamente para login, perfil y membresía.
+- `main.js` usa Supabase para login, perfil y membresía.
 - El catálogo Dropbox consulta `SITE + /.netlify/functions/dropbox-shared-catalog`.
 - Los enlaces de reproducción/descarga consultan `SITE + /.netlify/functions/dropbox-catalog`.
-- La app ya consume el índice compartido publicado por el administrador; no debe escanear 205 mil rutas desde cada equipo.
-- Las playlists antiguas pueden seguir usando Supabase Storage (`remixes`); no retirar esa compatibilidad sin una prueba separada.
+- La app ya consume el índice compartido publicado por el administrador; no debe escanear cientos de miles de rutas desde cada computadora.
+- Playlists antiguas pueden seguir usando Supabase Storage; esa compatibilidad se conserva.
 
 ## Objetivo
-Reemplazar progresivamente las llamadas de catálogo y enlaces por `https://api.vipremixestools.com/v1`, manteniendo Supabase Auth y el diseño/flujo de la aplicación.
+Sustituir progresivamente las llamadas de catálogo y enlaces por `https://api.vipremixestools.com/v1`, conservando el login Supabase y la interfaz actual.
 
 ## Rutas objetivo
 - `GET /catalog/years`
-- `GET /catalog/songs` con paginación compatible con offset/limit actual.
+- `GET /catalog/songs` con paginación offset/limit.
 - `POST /audio/link` con Bearer token de Supabase.
-- `POST /audio/preview-link` con las mismas restricciones actuales.
-- `GET /updates/months` o datos de meses derivados del mismo índice.
+- `POST /audio/preview-link` con las restricciones actuales.
+- `GET /updates/months`.
 
 ## Reglas de compatibilidad
-- Conservar IDs con prefijo `dbx:`, rutas Dropbox normalizadas, etiquetas, géneros, BPM, tonalidad, tipo de remix, Clean/Dirty y mes.
-- Mantener la paginación actual y los mensajes de error entendibles.
-- No cambiar renderer/UI, filtros, descargas, playlists ni login en la primera fase.
-- Mantener el endpoint Netlify actual como fallback hasta que la API nueva pase todas las pruebas.
-- No almacenar secretos Dropbox en la app; solo el servidor tendrá credenciales.
-- Backblaze B2 permanece como almacenamiento secundario para rutas heredadas `b2/`.
+- Dropbox es el único almacenamiento de música y video.
+- Conservar IDs `dbx:`, rutas Dropbox normalizadas, etiquetas, géneros, BPM, tonalidad, tipo de remix, Clean/Dirty y mes.
+- Mantener paginación, filtros, mensajes de error, descargas, playlists y login.
+- No cambiar renderer/UI.
+- Mantener Netlify como fallback hasta que la API independiente supere las pruebas.
+- No incluir credenciales Dropbox en la app.
 
 ## Secuencia
-1. Probar la API nueva con un cliente de diagnóstico, sin cambiar la app.
-2. Añadir configuración de endpoint con fallback a Netlify.
-3. Validar años, páginas, conteos, reproducción, preview, descarga y actualizaciones.
-4. Cambiar la app a API independiente en una versión de prueba.
-5. Retirar el fallback solo después de un periodo estable y de una confirmación explícita.
+1. Desplegar API y probarla sin cambiar la aplicación.
+2. Añadir configuración de endpoint con fallback a Netlify en una rama de pruebas.
+3. Comparar años, páginas, recuentos y muestras.
+4. Validar reproducción, preview, descarga, actualizaciones y membresías.
+5. Distribuir una versión de prueba y hacer el corte solo tras confirmación.
 
 ## Pendiente
-La API todavía debe desplegarse en Cloudflare y conectarse a D1/Dropbox. No hay que distribuir una nueva app hasta completar pruebas reales.
+El Worker y D1 deben desplegarse en una cuenta Cloudflare y conectarse a Dropbox/Supabase. No distribuir una nueva app ni cambiar producción antes de completar pruebas reales.
