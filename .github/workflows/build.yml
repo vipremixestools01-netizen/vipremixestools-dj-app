@@ -76,10 +76,10 @@ jobs:
       - name: Publicar instaladores oficiales
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.3' }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.0.4' }}
         run: |
           set -e
           test -n "$(find release-files -type f | head -1)"
           gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
-# Build release trigger: VIPREMIXESTOOLS DJ 2.0.3
+# Build release trigger: VIPREMIXESTOOLS DJ 2.0.4
 # [release] publicar instaladores v1.0.10
