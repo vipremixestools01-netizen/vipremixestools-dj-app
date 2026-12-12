@@ -294,7 +294,6 @@ ipcMain.handle('catalog:play', async (_e, id) => {
   return { url, title: t.title || t.label || 'VIPREMIXESTOOLS', genre: t.genre || '' };
 });
 ipcMain.handle('catalog:years', async (_e, mode) => {
-  if (!(await isMember())) return { denied: true };
   const media = mode === 'video' ? 'video' : 'audio';
   const years = await sharedDropboxYears(media);
   return { years, defaultYear: years[0] || '' };
@@ -347,7 +346,6 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   return {name:'VIPREMIXESTOOLS_UPDATES_'+selectedYear+'_'+String(selectedMonth).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
 });
 ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, source }) => {
-  if (!(await isMember())) return { denied: true };
   const all = await loadDropboxCatalog(year, mode);
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
