@@ -98,7 +98,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 
   <!-- App -->
   <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
-    <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
+    <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode hide" id="guestLogin">INICIAR SESIÓN</button><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Buscar artista, título, BPM…" autocomplete="off">
       <select id="year" aria-label="Año" title="Filtrar catálogo por año" style="max-width:78px"><option value="">Año</option></select>
@@ -122,20 +122,31 @@ const $=id=>document.getElementById(id);
 let st={q:'',type:'',genre:'',remixType:'',year:'',offset:0,total:0,source:'dropbox'};
 let searchRequest=0, appendLoading=false;
 const rows=new Map();
-let selectedMode=null;
+let selectedMode=null, guestMode=false;
 
 function show(v){['vLanding','vLogin','vGate','vMain'].forEach(x=>$(x).classList.toggle('hide',x!==v));}
 function modeLabel(){return selectedMode==='video'?'VIDEO':'AUDIO';}
-function chooseMode(mode){selectedMode=mode;st.q='';st.type='';st.genre='';st.remixType='';st.year='';$('q').value='';setType('');$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();$('lerr').textContent='Verificando acceso…';show('vLogin');route();}
+async function chooseMode(mode){
+  selectedMode=mode;st.q='';st.type='';st.genre='';st.remixType='';st.year='';$('q').value='';setType('');
+  $('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();
+  const m=await vip.status().catch(()=>({state:'out'}));
+  if(m.state==='member'){route(m);return;}
+  await enterGuestPreview();
+}
+async function enterGuestPreview(){
+  guestMode=true;show('vMain');$('who').textContent='Vista previa · Inicia sesión para Premium';
+  $('guestLogin').classList.remove('hide');$('out').classList.add('hide');$('updatesToggle').classList.add('hide');$('plToggle').classList.add('hide');$('cfg').classList.add('hide');$('files').classList.add('hide');
+  try{await initCatalogYears();reset();}catch(e){$('list').innerHTML='<div class="msg">No se pudo cargar la vista previa: '+String(e.message||e)+'</div>';}
+}
 function backToModes(){selectedMode=null;show('vLanding');}
 async function route(m){
   if(!selectedMode){show('vLanding');return;}
   try{
     m=m||await vip.status();
-    if(m.state==='member'){$('lerr').textContent='';show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);try{await initCatalogYears();reset();}catch(e){$('list').innerHTML='<div class="msg">No se pudieron consultar los años del catálogo: '+String(e.message||e)+'</div>';}}
-    else if(m.state==='nomember'){show('vGate');$('gmsg').textContent='Tu cuenta ('+m.email+') no tiene membresía activa. Esta app es solo para socios.';}
+    if(m.state==='member'){guestMode=false;$('guestLogin').classList.add('hide');['out','updatesToggle','plToggle','cfg','files'].forEach(id=>$(id).classList.remove('hide'));$('lerr').textContent='';show('vMain');$('who').textContent=m.admin?'Admin':(m.expires?'Socio hasta '+new Date(m.expires).toLocaleDateString():m.email);try{await initCatalogYears();reset();}catch(e){$('list').innerHTML='<div class="msg">No se pudieron consultar los años del catálogo: '+String(e.message||e)+'</div>';}}
+    else if(m.state==='nomember'){await enterGuestPreview();$('who').textContent='Vista previa · Membresía no activa';}
     else if(m.state==='error'){show('vLogin');$('lerr').textContent='No se pudo verificar tu acceso. Comprueba tu conexión e inténtalo de nuevo.';}
-    else {show('vLogin');$('lerr').textContent='';}
+    else {await enterGuestPreview();}
   }catch(e){show('vLogin');$('lerr').textContent='No se pudo conectar para verificar tu acceso. Inténtalo de nuevo.';}
 }
 
@@ -147,7 +158,7 @@ async function doLogin(){
   if(r.error){$('lerr').textContent=r.error;return;}
   $('pw').value='';route(r);
 }
-$('go').onclick=doLogin;$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+$('guestLogin').onclick=()=>{guestMode=false;show('vLogin');$('lerr').textContent='';};$('go').onclick=doLogin;$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
 $('chooseAudio').onclick=()=>chooseMode('audio');$('chooseVideo').onclick=()=>chooseMode('video');$('loginBack').onclick=backToModes;$('gateBack').onclick=backToModes;$('mainBack').onclick=backToModes;
 $('reg').onclick=()=>vip.openSite();$('plans').onclick=()=>vip.openSite();
 $('recheck').onclick=()=>route();
@@ -163,8 +174,8 @@ function row(it){
   const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
   tx.append(tt,sb);
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
-  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video)play.style.display='none';
-  const b=document.createElement('button');b.className='btn';
+  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video||guestMode)play.style.display='none';
+  const b=document.createElement('button');b.className='btn';if(guestMode)b.style.display='none';
   actions.append(play,b);r.append(ic,tx,actions);
   play.onclick=()=>playTrack(r._it.id);
   r._it=it;r._btn=b;paint(r,it.downloaded?{state:'done'}:{state:'idle'});
