@@ -233,7 +233,7 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   const combined = await sharedDropboxYear(media, year);
   send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true, shared: true });
   dropboxCatalog = combined;
-  dropboxById = new Map(combined.map(t => [String(t.id), t]));
+  for (const item of combined) dropboxById.set(String(item.id), item);
   dropboxLoadedKey = loadKey;
   return combined;
 }
