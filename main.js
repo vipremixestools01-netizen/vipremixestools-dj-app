@@ -199,34 +199,48 @@ async function sharedDropboxYears(media) {
 }
 
 async function sharedDropboxYear(media, year) {
-  const items = [];
-  let offset = 0;
-  let total = null;
-  do {
-    const url = CFG.SITE + '/.netlify/functions/dropbox-shared-catalog?media=' +
-      encodeURIComponent(media) + '&year=' + encodeURIComponent(year) +
-      '&offset=' + offset + '&limit=1000';
-    const response = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
+  const base = CFG.SITE + '/.netlify/functions/dropbox-shared-catalog?media=' +
+    encodeURIComponent(media) + '&year=' + encodeURIComponent(year) + '&limit=1000';
+  const fetchPage = async offset => {
+    const response = await fetch(base + '&offset=' + offset, { headers: { 'Cache-Control': 'no-cache' } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || ('Catálogo compartido respondió ' + response.status + ' para ' + year));
     if (!Array.isArray(data.items)) throw new Error('El índice compartido de ' + year + ' no está publicado o todavía no está completo.');
-    if (total === null) total = Math.max(0, Number(data.total) || 0);
-    if (data.items.length === 0 && offset < total) throw new Error('El catálogo de ' + year + ' está incompleto. Vuelve a sincronizar ese año desde el administrador.');
-    items.push(...data.items);
-    const next = data.nextOffset;
-    const nextOffset = next === null || next === undefined ? total : Number(next);
-    if (!Number.isFinite(nextOffset) || nextOffset < 0 || (nextOffset <= offset && offset < total)) throw new Error('La paginación del catálogo ' + year + ' no avanzó correctamente.');
-    offset = nextOffset;
-  } while (offset < total);
+    return data;
+  };
+
+  // La primera página revela el total; las siguientes se descargan en paralelo
+  // para no dejar la aplicación congelada esperando cientos de peticiones secuenciales.
+  const first = await fetchPage(0);
+  const total = Math.max(0, Number(first.total) || 0);
+  const items = first.items.slice();
+  if (items.length < total) {
+    const offsets = [];
+    for (let offset = items.length; offset < total; offset += 1000) offsets.push(offset);
+    const concurrency = 6;
+    for (let i = 0; i < offsets.length; i += concurrency) {
+      const batch = offsets.slice(i, i + concurrency);
+      const pages = await Promise.all(batch.map(fetchPage));
+      pages.forEach((page, index) => {
+        const expectedOffset = batch[index];
+        if (!Array.isArray(page.items) || page.items.length === 0 || (page.nextOffset !== null && page.nextOffset !== undefined && Number(page.nextOffset) <= expectedOffset)) {
+          throw new Error('La paginación del catálogo ' + year + ' está incompleta. Vuelve a sincronizar ese año desde el administrador.');
+        }
+      });
+      pages.forEach(page => items.push(...page.items));
+      send('catalog:progress', { media, year: String(year), folders: 0, count: items.length, total, complete: items.length >= total, shared: true });
+    }
+  }
+  if (items.length !== total) throw new Error('El catálogo de ' + year + ' llegó incompleto (' + items.length + ' de ' + total + ').');
 
   return items.map(x => {
-    const rawPath = String(x.path || '').trim().replace(/\\/g, '/');
-    const filePath = rawPath ? (rawPath.startsWith('/') ? rawPath : '/' + rawPath) : ''; 
+    const rawPath = String(x.path || '').trim().replace(/\\\\/g, '/');
+    const filePath = rawPath ? (rawPath.startsWith('/') ? rawPath : '/' + rawPath) : '';
     const extFromPath = filePath.includes('.') ? filePath.split('.').pop().toLowerCase() : 'mp3';
-    const ext = String(x.ext || extFromPath || 'mp3').toLowerCase().replace(/^\./, '');
+    const ext = String(x.ext || extFromPath || 'mp3').toLowerCase().replace(/^\\./, '');
     const itemYear = String(x.year || year);
     const id = String(x.id || filePath || (itemYear + ':' + (x.name || x.label || '')));
-    const item = {
+    return {
       id: 'dbx:' + id,
       title: x.label || x.name || 'Sin título',
       artist: x.artist || '',
@@ -244,7 +258,6 @@ async function sharedDropboxYear(media, year) {
       source: 'dropbox',
       _s: norm([x.label, x.name, x.artist, x.remixer, x.genre, x.bpm, x.key, x.musical_key, x.version, filePath, itemYear, x.month].filter(Boolean).join(' '))
     };
-    return item;
   }).filter(item => item.path);
 }
 
