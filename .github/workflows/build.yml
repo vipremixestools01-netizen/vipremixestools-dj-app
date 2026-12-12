@@ -89,4 +89,4 @@ jobs:
             gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
           fi
 # Build release trigger: VIPREMIXESTOOLS DJ 2.0.5
-# [release] publicar instaladores v1.0.10
+# Publicación automática: versión 2.0.5
