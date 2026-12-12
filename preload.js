@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('vip', {
   play: id => ipcRenderer.invoke('catalog:play', id),
   years: mode => ipcRenderer.invoke('catalog:years', mode),
   updates: year => ipcRenderer.invoke('catalog:updates', year),
-  downloadYearZip: year => ipcRenderer.invoke('catalog:downloadYearZip', year),
+  downloadMonthZip: (year, month) => ipcRenderer.invoke('catalog:downloadMonthZip', year, month),
   playlists: () => ipcRenderer.invoke('playlist:list'),
   playlistZip: id => ipcRenderer.invoke('playlist:zip', id),
   download: id => ipcRenderer.send('dl:start', id),
