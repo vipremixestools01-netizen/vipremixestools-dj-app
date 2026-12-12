@@ -166,6 +166,27 @@ ipcMain.handle('auth:logout', async () => { await sb.auth.signOut(); catalog = n
 // La app lee el mismo índice publicado por el administrador en el servidor.
 // No escanea las 205 mil rutas de Dropbox desde cada computadora.
 const GENRES = ['Latino','Bachata','Cubatón','Cumbia','Dancehall','Dembow','Reggaeton','Electro','Guaracha','Merengue','Típico','Moombahton','Hip Hop','Reggae','Techno','Transición','SEGWAY','Trap','Rock','Salsa','Afro House','Tech House','Amapiano','Mashup','House','Latin House','Open Show'];
+const REMIX_TYPES = ['Intro Verse & Outro','Intro Chorus & Outro','Intro Outro','Intro Outro Break','Intro Break','Starter Acapella','Acapella','Transición','Mashup','OLDSCHOOL'];
+function detectRemixTypes(track) {
+  const value = norm([track.title,track.path,track.version,track.remix_type,track.type].filter(Boolean).join(' ').replace(/[_-]+/g,' '));
+  const rules = [
+    ['Intro Verse & Outro',/\bintro\s+verse\s+(?:and|&)\s+outro\b|\bintro\s+verse\s+outro\b/],
+    ['Intro Chorus & Outro',/\bintro\s+chorus\s+(?:and|&)\s+outro\b|\bintro\s+chorus\s+outro\b/],
+    ['Starter Acapella',/\bstarter\s+acapel+a\b/],
+    ['Intro Outro Break',/\bintro\s+outro\s+break\b/],
+    ['Intro Break',/\bintro\s+break\b/],
+    ['Intro Outro',/\bintro\s+outro\b/],
+    ['Acapella',/\bacapel+a\b/],
+    ['Transición',/\btransici(?:on|ones)\b|\btransitions?\b/],
+    ['Mashup',/\bmash\s?ups?\b/],
+    ['OLDSCHOOL',/\bold\s?school\b|\boldschool\b/]
+  ];
+  const found = new Set();
+  for (const [label, pattern] of rules) if (pattern.test(value)) found.add(label);
+  if (found.has('Intro Outro Break')) found.delete('Intro Outro');
+  if (found.has('Starter Acapella')) found.delete('Acapella');
+  return REMIX_TYPES.filter(label => found.has(label));
+}
 const genreKey = value => norm(value).replace(/[^a-z0-9]/g, '');
 const genreMap = new Map(GENRES.map(value => [genreKey(value), value]));
 function canonicalGenre(value) { return genreMap.get(genreKey(value)) || ''; }
@@ -323,13 +344,13 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
     (!type || editTypeOf(t) === norm(type)) &&
     (!genre || norm(t.genre) === norm(genre)) &&
-    (!remixType || norm(t.remix_type || t.type) === norm(remixType)) &&
+    (!remixType || detectRemixTypes(t).includes(remixType)) &&
     (!year || String(t.date || '').slice(0,4) === String(year)) &&
     tokens.every(k => t._s.includes(k))
   );
   const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
   const genres = GENRES.slice();
-  const remixTypes = [...new Set(genreModeRows.map(t => String(t.remix_type || t.type || '').trim()).filter(Boolean).filter(v => !['clean','dirty'].includes(norm(v))))].sort((a,b)=>a.localeCompare(b,'es'));
+  const remixTypes = REMIX_TYPES.filter(label => genreModeRows.some(t => detectRemixTypes(t).includes(label)));
   const off = Math.max(0, offset | 0);
   const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres, remixTypes };
   return out;
