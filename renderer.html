@@ -174,7 +174,7 @@ function row(it){
   const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
   tx.append(tt,sb);
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
-  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video||guestMode)play.style.display='none';
+  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video)play.style.display='none';if(guestMode){play.textContent='30s';play.title='Vista previa de 30 segundos';}
   const b=document.createElement('button');b.className='btn';if(guestMode)b.style.display='none';
   actions.append(play,b);r.append(ic,tx,actions);
   play.onclick=()=>playTrack(r._it.id);
@@ -242,9 +242,9 @@ let activeTrackId=null;
 const audio=$('audioPlayer');
 async function playTrack(id){
   try{
-    if(activeTrackId===String(id)&&audio.src){if(audio.paused)await audio.play();else audio.pause();return;}
+    if(activeTrackId===String(id)&&audio.src){if(audio.paused){if(guestMode&&audio.currentTime>=30)audio.currentTime=0;await audio.play();}else audio.pause();return;}
     audio.pause();audio.removeAttribute('src');audio.load();activeTrackId=null;
-    const r=await vip.play(id);
+    const r=guestMode?await vip.preview(id):await vip.play(id);
     if(!r||!r.url)throw new Error('Dropbox no entregó el enlace de reproducción.');
     activeTrackId=String(id);audio.src=r.url;
     $('playerTitle').textContent=r.title||'Remix';
@@ -253,6 +253,8 @@ async function playTrack(id){
     await audio.play();
   }catch(e){activeTrackId=null;alert('No se pudo reproducir desde Dropbox: '+(e.message||e));}
 }
+audio.addEventListener('timeupdate',()=>{if(guestMode&&audio.currentTime>=30){audio.pause();audio.currentTime=30;$('playerSub').textContent='Vista previa finalizada · Inicia sesión para escuchar completa';}});
+audio.addEventListener('seeking',()=>{if(guestMode&&audio.currentTime>30)audio.currentTime=30;});
 audio.addEventListener('error',()=>{
   if(!audio.src)return;
   const code=audio.error?.code||0;
