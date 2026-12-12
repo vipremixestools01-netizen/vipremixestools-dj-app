@@ -105,7 +105,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
   <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
-      <select id="source" aria-label="Origen del catálogo" title="Seleccionar catálogo" style="max-width:105px"><option value="supabase">Supabase</option><option value="dropbox" selected>Dropbox</option></select>
+      <select id="source" aria-label="Origen del catálogo" title="Origen del catálogo" style="max-width:105px"><option value="dropbox" selected>Dropbox</option></select>
       <input id="q" type="search" placeholder="Buscar artista, título, BPM…" autocomplete="off">
       <select id="year" aria-label="Año histórico" title="Filtrar catálogo por año" style="max-width:78px"><option value="">Año</option></select><select id="genre" aria-label="Género"><option value="">Géneros</option></select><button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
     </div>
@@ -226,14 +226,22 @@ const audio=$('audioPlayer');
 async function playTrack(id){
   try{
     if(activeTrackId===String(id)&&audio.src){if(audio.paused)await audio.play();else audio.pause();return;}
-    const r=await vip.play(id); if(!r||!r.url)throw new Error('No se recibió el enlace de audio.');
+    audio.pause();audio.removeAttribute('src');audio.load();activeTrackId=null;
+    const r=await vip.play(id);
+    if(!r||!r.url)throw new Error('Dropbox no entregó el enlace de reproducción.');
     activeTrackId=String(id);audio.src=r.url;
     $('playerTitle').textContent=r.title||'Remix';
     $('playerSub').textContent='Dropbox · '+(r.genre||'Audio');
     $('playerDock').classList.remove('hide');
     await audio.play();
-  }catch(e){alert('No se pudo reproducir: '+(e.message||e));}
+  }catch(e){activeTrackId=null;alert('No se pudo reproducir desde Dropbox: '+(e.message||e));}
 }
+audio.addEventListener('error',()=>{
+  if(!audio.src)return;
+  const code=audio.error?.code||0;
+  const detail=({2:'Se perdió la conexión al recibir el audio.',3:'El formato o archivo de audio no se pudo decodificar.',4:'Dropbox entregó un formato o enlace que el reproductor no puede abrir.'})[code]||'No se pudo cargar el audio desde Dropbox.';
+  $('playerSub').textContent=detail;
+});
 
 // ---- Updates de Dropbox: descarga mensual completa en ZIP ----
 const monthNames=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
