@@ -66,12 +66,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
     <button id="chooseVideo" class="modeBtn" style="background:linear-gradient(135deg,#ffffff,#dbeafe)"><span style="font-size:30px">▶</span><span><b>VIDEOS</b><small>Videoclips y video remixes</small></span><span style="margin-left:auto">›</span></button>
     <button id="chooseAudio" class="modeBtn" style="background:linear-gradient(135deg,#eff6ff,#bfdbfe)"><span style="font-size:30px">♫</span><span><b>AUDIOS</b><small>Remixes y canciones para DJ</small></span><span style="margin-left:auto">›</span></button>
     <div style="text-align:center;color:#64748b;font-size:10px;margin-top:28px">INICIA SESIÓN CON TU CUENTA DE VIPREMIXESTOOLS</div>
-    <div id="macGateHelp" style="display:none;margin-top:18px;padding:13px 15px;background:#fff7ed;border:1px solid #fed7aa;border-radius:14px;color:#9a3412;font-size:11px;line-height:1.5">
-      <b style="display:block;font-size:12px;margin-bottom:4px">¿macOS bloqueó la aplicación?</b>
-      Después de instalarla, abre <b>Configuración del Sistema → Privacidad y seguridad</b>.
-      En la sección Seguridad, pulsa <b>Permitir</b> o <b>Abrir de todos modos</b> junto a VIPREMIXESTOOLS DJ y confirma si te lo solicita.
-      <div style="font-size:10px;color:#c2410c;margin-top:5px">Esta opción aparece únicamente si macOS bloqueó la app. Si no aparece, intenta abrirla una vez y vuelve a revisar.</div>
-    </div>
+
   </div>
 
 
@@ -105,13 +100,15 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
   <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
-      <select id="source" aria-label="Origen del catálogo" title="Origen del catálogo" style="max-width:105px"><option value="dropbox" selected>Dropbox</option></select>
       <input id="q" type="search" placeholder="Buscar artista, título, BPM…" autocomplete="off">
-      <select id="year" aria-label="Año histórico" title="Filtrar catálogo por año" style="max-width:78px"><option value="">Año</option></select><select id="genre" aria-label="Género"><option value="">Géneros</option></select><button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
+      <select id="year" aria-label="Año" title="Filtrar catálogo por año" style="max-width:78px"><option value="">Año</option></select>
+      <select id="genre" aria-label="Género"><option value="">Géneros</option></select>
+      <select id="remixType" aria-label="Tipo de remix"><option value="">Tipo de remix</option></select>
+      <button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
     </div>
     <div id="playlistView" class="hide" style="flex:1;overflow:auto;padding:8px 12px"></div>
     <div id="updatesView" class="hide" style="flex:1;min-height:0;overflow:auto;padding:8px 12px">
-      <div class="updateBar"><select id="updatesYear"><option value="">Año</option></select><select id="updatesMonth"><option value="">Todos los meses</option></select></div>
+      <div class="updateBar"><select id="updatesYear"><option value="">Año</option></select></div>
       <div id="updatesList"></div><div id="updatesStatus" class="msg"></div>
     </div>
     <div id="list"></div>
@@ -121,16 +118,15 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 </div>
 <script>
 if (/Win/.test(navigator.platform || '')) document.body.classList.add('win');
-if (/Mac/.test(navigator.platform || '')) document.getElementById('macGateHelp').style.display='block';
 const $=id=>document.getElementById(id);
-let st={q:'',type:'',genre:'',year:'',offset:0,total:0,source:'dropbox'};
+let st={q:'',type:'',genre:'',remixType:'',year:'',offset:0,total:0,source:'dropbox'};
 let searchRequest=0, appendLoading=false;
 const rows=new Map();
 let selectedMode=null;
 
 function show(v){['vLanding','vLogin','vGate','vMain'].forEach(x=>$(x).classList.toggle('hide',x!==v));}
 function modeLabel(){return selectedMode==='video'?'VIDEO':'AUDIO';}
-function chooseMode(mode){selectedMode=mode;st.q='';st.type='';$('q').value='';setType('');$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();$('lerr').textContent='Verificando acceso…';show('vLogin');route();}
+function chooseMode(mode){selectedMode=mode;st.q='';st.type='';st.genre='';st.remixType='';st.year='';$('q').value='';setType('');$('loginMode').textContent=modeLabel();$('gateMode').textContent=modeLabel();$('mainMode').textContent=modeLabel();$('lerr').textContent='Verificando acceso…';show('vLogin');route();}
 function backToModes(){selectedMode=null;show('vLanding');}
 async function route(m){
   if(!selectedMode){show('vLanding');return;}
