@@ -249,9 +249,8 @@ audio.addEventListener('error',()=>{
   $('playerSub').textContent=detail;
 });
 
-// ---- Updates de Dropbox: descarga mensual completa en ZIP ----
-const monthNames=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
-let updatesMode=false, updatesData=[];
+// ---- Updates de Dropbox: descarga completa por año, organizada por género ----
+let updatesMode=false, updatesData={count:0,genres:[]};
 function showUpdates(show){
  updatesMode=show;$('updatesView').classList.toggle('hide',!show);$('list').classList.toggle('hide',show);$('playlistView').classList.add('hide');$('updatesToggle').textContent=show?'Volver':'Updates';
  if(show)loadUpdates();
@@ -262,30 +261,25 @@ async function loadUpdates(){
  try{
   const year=$('updatesYear').value||'';
   const r=await vip.updates(year);if(r.denied){route();return;}
-  updatesData=r.months||[];
-  const ys=$('updatesYear');if(r.years){const keep=ys.value;ys.innerHTML='<option value="">Año</option>';r.years.forEach(y=>{const o=document.createElement('option');o.value=y;o.textContent=y;ys.append(o);});ys.value=year||r.years[0]||'';}
-  const ms=$('updatesMonth'),selected=ms.value;ms.innerHTML='<option value="">Todos los meses</option>';
-  updatesData.forEach(x=>{const o=document.createElement('option');o.value=String(x.month);o.textContent=monthNames[x.month-1]+' ('+x.count+')';ms.append(o);});ms.value=selected;
+  updatesData={count:r.count||0,genres:r.genres||[]};
+  const ys=$('updatesYear');if(r.years){ys.innerHTML='<option value="">Año</option>';r.years.forEach(y=>{const o=document.createElement('option');o.value=y;o.textContent=y;ys.append(o);});ys.value=year||r.years[0]||'';}
   renderUpdates();
  }catch(e){$('updatesStatus').textContent='No se pudieron cargar los updates: '+(e.message||e);}
 }
 function renderUpdates(){
- const month=Number($('updatesMonth').value)||0,box=$('updatesList');box.innerHTML='';
- const items=updatesData.filter(x=>!month||x.month===month);
- if(!items.length){$('updatesStatus').textContent='No hay updates en ese año.';return;}
- $('updatesStatus').textContent='Updates organizados por mes · descarga el mes completo en ZIP.';
- items.forEach(x=>{
-  const el=document.createElement('div');el.className='updateMonth';
-  const tx=document.createElement('div');tx.className='tx';const title=document.createElement('div');title.className='tt';title.textContent=monthNames[x.month-1];
-  const sub=document.createElement('div');sub.className='sb';sub.textContent=x.count+' canciones · '+(x.genres||[]).join(', ');
-  tx.append(title,sub);const b=document.createElement('button');b.textContent='Descargar ZIP';
-  b.onclick=async()=>{b.disabled=true;b.textContent='Preparando…';$('updatesStatus').textContent='Preparando ZIP del mes…';try{const z=await vip.downloadMonthZip($('updatesYear').value||new Date().getFullYear(),x.month);const raw=atob(z.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const blob=new Blob([bytes],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=z.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('updatesStatus').textContent='ZIP listo: '+z.count+' canciones.';}catch(e){$('updatesStatus').textContent='Error: '+(e.message||e);alert(e.message||'No se pudo descargar el update.');}finally{b.disabled=false;b.textContent='Descargar ZIP';}};
-  el.append(tx,b);box.append(el);
- });
+ const box=$('updatesList');box.innerHTML='';
+ if(!updatesData.count){$('updatesStatus').textContent='No hay updates publicados para ese año.';return;}
+ const el=document.createElement('div');el.className='updateMonth';
+ const tx=document.createElement('div');tx.className='tx';
+ const title=document.createElement('div');title.className='tt';title.textContent='UPDATES '+($('updatesYear').value||'');
+ const sub=document.createElement('div');sub.className='sb';sub.textContent=updatesData.count+' canciones · '+(updatesData.genres||[]).join(', ');
+ tx.append(title,sub);const b=document.createElement('button');b.textContent='Descargar año completo';
+ b.onclick=async()=>{b.disabled=true;b.textContent='Preparando…';$('updatesStatus').textContent='Preparando ZIP anual, organizado por género…';try{const z=await vip.downloadYearZip($('updatesYear').value);const raw=atob(z.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const blob=new Blob([bytes],{type:'application/zip'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=z.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('updatesStatus').textContent='ZIP listo: '+z.count+' canciones.';}catch(e){$('updatesStatus').textContent='Error: '+(e.message||e);alert(e.message||'No se pudo descargar el update.');}finally{b.disabled=false;b.textContent='Descargar año completo';}};
+ el.append(tx,b);box.append(el);
+ $('updatesStatus').textContent='Updates organizados por año y carpetas de género.';
 }
-$('updatesYear').onchange=()=>{$('updatesMonth').value='';loadUpdates();};
-$('updatesMonth').onchange=renderUpdates;
-vip.on('updates:progress',d=>{$('updatesStatus').textContent='Preparando '+d.year+' · '+monthNames[d.month-1]+': '+d.done+'/'+d.total+' · '+d.name;});
+$('updatesYear').onchange=()=>loadUpdates();
+vip.on('updates:progress',d=>{$('updatesStatus').textContent='Preparando '+d.year+': '+d.done+'/'+d.total+' · '+d.name;});
 
 // Playlists sincronizadas con la cuenta web
 let playlistMode=false;
