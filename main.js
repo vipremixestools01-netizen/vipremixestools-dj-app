@@ -285,6 +285,24 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   }
 }
 
+async function previewUrl(t) {
+  if (!t || t.source !== 'dropbox') throw new Error('La vista previa solo está disponible para el catálogo de Dropbox.');
+  const p=String(t.path||'').trim().replace(/\\/g,'/');
+  if (!p.toLowerCase().startsWith('/vipremixestools.com/audio/') || !/\.(mp3|wav|m4a|aac|flac|ogg)$/i.test(p)) throw new Error('Archivo no permitido para vista previa.');
+  const r=await fetch(CFG.SITE+'/.netlify/functions/dropbox-catalog',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'preview-link',path:p})
+  });
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.url)throw new Error(j.error||('Dropbox respondió '+r.status));
+  return j.url;
+}
+ipcMain.handle('catalog:preview', async (_e,id) => {
+  const key=String(id),t=key.startsWith('dbx:')?dropboxById.get(key):byId.get(key);
+  if(!t)throw new Error('Canción no encontrada. Vuelve a cargar el catálogo.');
+  const url=await previewUrl(t);
+  return {url,title:t.title||t.label||'VIPREMIXESTOOLS',genre:t.genre||''};
+});
 ipcMain.handle('catalog:play', async (_e, id) => {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
   const key = String(id);
