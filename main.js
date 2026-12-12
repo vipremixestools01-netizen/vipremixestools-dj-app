@@ -106,27 +106,20 @@ function pump() {
 }
 async function downloadUrl(t, filename) {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
-  if (t.source === 'dropbox') {
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) throw new Error('Inicia sesión de nuevo.');
-    const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ action: 'link', path: t.path }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.url) throw new Error(j.error || ('Dropbox respondió ' + r.status));
-    return j.url;
-  }
-  if (t.path.startsWith('b2/')) {
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) throw new Error('Inicia sesión de nuevo.');
-    const r = await fetch(CFG.SITE + '/.netlify/functions/audio', { method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'download', path: t.path, filename }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.url) throw new Error(j.error || ('Error ' + r.status));
-    return j.url;
-  }
-  const { data, error } = await sb.storage.from(CFG.BUCKET).createSignedUrl(t.path, 120, { download: filename });
-  if (error) throw new Error(error.message);
-  return data.signedUrl;
+  if (!t || t.source !== 'dropbox') throw new Error('Este archivo no pertenece al catálogo de Dropbox. Vuelve a cargar el catálogo.');
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) throw new Error('Inicia sesión de nuevo.');
+  const dropboxPath = String(t.path || '').trim().replace(/\\/g, '/');
+  if (!dropboxPath) throw new Error('Dropbox no recibió la ruta del archivo.');
+  const normalizedPath = dropboxPath.startsWith('/') ? dropboxPath : '/' + dropboxPath;
+  const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
+    body: JSON.stringify({ action: 'link', path: normalizedPath, filename: filename || undefined })
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.url) throw new Error(j.error || ('Dropbox respondió ' + r.status));
+  return j.url;
 }
 async function downloadOne(id) {
   const t = String(id).startsWith('dbx:') ? dropboxById.get(String(id)) : byId.get(String(id)); if (!t) throw new Error('Canción no encontrada.');
@@ -189,7 +182,8 @@ async function sharedDropboxYear(media, year) {
   } while (offset < total);
 
   return items.map(x => {
-    const filePath = String(x.path || '');
+    const rawPath = String(x.path || '').trim().replace(/\\/g, '/');
+    const filePath = rawPath ? (rawPath.startsWith('/') ? rawPath : '/' + rawPath) : ''; 
     const extFromPath = filePath.includes('.') ? filePath.split('.').pop().toLowerCase() : 'mp3';
     const ext = String(x.ext || extFromPath || 'mp3').toLowerCase().replace(/^\./, '');
     const itemYear = String(x.year || year);
@@ -298,7 +292,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
 });
 ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year, source }) => {
   if (!(await isMember())) return { denied: true };
-  const all = source === 'dropbox' ? await loadDropboxCatalog(year, mode) : await loadCatalog();
+  const all = await loadDropboxCatalog(year, mode);
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
@@ -310,7 +304,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, year
   const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
   const genres = [...new Set(genreModeRows.map(t => String(t.genre || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(t => source === 'dropbox' ? ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) }) : toItem(t)), offset: off, genres };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
