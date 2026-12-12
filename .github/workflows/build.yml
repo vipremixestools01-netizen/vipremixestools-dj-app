@@ -80,6 +80,10 @@ jobs:
         run: |
           set -e
           test -n "$(find release-files -type f | head -1)"
-          gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
+          fi
 # Build release trigger: VIPREMIXESTOOLS DJ 2.0.4
 # [release] publicar instaladores v1.0.10
