@@ -258,7 +258,6 @@ async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   catch (error) {
     dropboxLoadedKey = '';
     dropboxCatalog = null;
-    dropboxById = new Map();
     throw error;
   } finally {
     dropboxPromise = null;
