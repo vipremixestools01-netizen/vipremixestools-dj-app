@@ -1,6 +1,7 @@
 // VIPREMIXESTOOLS DJ - app flotante SOLO PARA SOCIOS.
 // Inicia sesión con la misma cuenta de la web, verifica la membresía en Supabase y deja buscar/descargar remixes.
-const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, nativeImage, safeStorage, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, nativeImage, safeStorage, Menu, Notification } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 const { Readable } = require('stream');
@@ -263,7 +264,7 @@ async function sharedDropboxYear(media, year) {
 
 async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   const year = String(yearFilter);
-  if (Number(year) < 2014 || Number(year) > 2026) return [];
+  if (Number(year) < 2023 || Number(year) > 2027) return [];
   const combined = await sharedDropboxYear(media, year);
   send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true, shared: true });
   dropboxCatalog = combined;
@@ -432,6 +433,20 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, { auth: { storage: makeStorage(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }, realtime: { transport: WebSocket } });
   createWindow();
+  // Actualizaciones automáticas publicadas en GitHub Releases.
+  if (app.isPackaged) {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('update-available', info => send('app:update', { state: 'available', version: info.version }));
+    autoUpdater.on('update-downloaded', info => {
+      send('app:update', { state: 'downloaded', version: info.version });
+      if (Notification.isSupported()) new Notification({ title: 'VIPREMIXESTOOLS DJ', body: 'La versión ' + info.version + ' está lista. Se instalará al cerrar la aplicación.' }).show();
+    });
+    autoUpdater.on('error', error => console.error('[auto-updater]', error && error.message || error));
+    const checkUpdates = () => autoUpdater.checkForUpdatesAndNotify().catch(error => console.error('[auto-updater]', error.message || error));
+    setTimeout(checkUpdates, 8000);
+    setInterval(checkUpdates, 6 * 60 * 60 * 1000);
+  }
   // Revisa la membresía cada 10 min: si vence, la app se bloquea sola.
   setInterval(async () => { const m = await membership().catch(() => null); if (m && m.state !== lastState) { lastState = m.state; if (m.state !== 'member') catalog = null; send('auth:changed'); } }, 10 * 60 * 1000);
   globalShortcut.register('CommandOrControl+Shift+Space', () => { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); send('focus-search'); });
