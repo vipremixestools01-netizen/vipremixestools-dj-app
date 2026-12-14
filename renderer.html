@@ -180,8 +180,8 @@ function row(it){
   actions.append(play,b);r.append(ic,tx,actions);
   play.onclick=()=>playTrack(r._it.id);
   r._it=it;r._btn=b;paint(r,it.downloaded?{state:'done'}:{state:'idle'});
-  r.draggable=true;
-  r.addEventListener('dragstart',e=>{e.preventDefault();if(r._it.downloaded)vip.drag(r._it.id);});
+  r.draggable=!!it.downloaded;
+  r.addEventListener('dragstart',e=>{if(!r._it.downloaded){e.preventDefault();return;}e.preventDefault();if(e.dataTransfer)e.dataTransfer.effectAllowed='copy';vip.drag(r._it.id);});
   b.onclick=()=>{if(r._it.downloaded||r._busy)return;r._busy=true;paint(r,{state:'start'});vip.download(r._it.id);};
   rows.set(String(it.id),r);return r;
 }
@@ -189,7 +189,7 @@ function paint(r,d){
   const b=r._btn;b.className='btn';
   if(d.state==='idle'){b.textContent='Descargar';r._busy=false;}
   else if(d.state==='start'||d.state==='progress'){b.classList.add('busy');b.textContent=d.pct!=null?d.pct+'%':'Descargando…';}
-  else if(d.state==='done'){b.classList.add('ok');b.textContent='Descargado';r._it.downloaded=true;r._busy=false;r.classList.add('dl');b.title='Arrastra la canción descargada al escritorio o a tu software DJ';}
+  else if(d.state==='done'){b.classList.add('ok');b.textContent='Descargado';r._it.downloaded=true;r._busy=false;r.classList.add('dl');r.draggable=true;b.title='Arrastra la canción descargada al escritorio o a tu software DJ';}
   else if(d.state==='error'){b.classList.add('err');b.textContent='Reintentar';b.title=d.error||'';r._busy=false;}
 }
 vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
