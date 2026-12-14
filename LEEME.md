@@ -12,8 +12,9 @@ Entras con la misma cuenta de la web. Si la membresía no está activa (o vence)
 
 ## Uso
 - Escribe en el buscador (artista, título, BPM, género); filtra por género y ordena por Recientes / BPM / A-Z.
+- Filtra el catálogo por año y mes desde 2023; la opción Colección reúne el catálogo histórico 2012–2022 sin filtro mensual.
 - "Descargar" baja el archivo a Música/VIPREMIXESTOOLS y pasa a verde "Descargado".
-- Arrastra cualquier fila ya descargada a Serato, VirtualDJ, rekordbox o cualquier programa.
+- Arrastra una canción descargada directamente al escritorio o a Serato, VirtualDJ, rekordbox o cualquier programa.
 - 📌 = siempre encima. Ctrl/Cmd + Shift + Espacio = traer al frente y escribir en el buscador.
 - "Files" abre la carpeta; ⚙ la cambia (puedes elegir una que tu software DJ ya vigile).
 - "Log Out" cierra sesión.
