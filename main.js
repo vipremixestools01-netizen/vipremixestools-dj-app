@@ -404,13 +404,13 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (!genre || norm(t.genre) === norm(genre)) &&
     (!remixType || detectRemixTypes(t).includes(remixType)) &&
     (year === 'COLECCION' ? Number(String(t.date || '').slice(0,4)) <= 2022 : (!year || String(t.date || '').slice(0,4) === String(year))) &&
-    (!month || Number(t.month) === Number(month)) &&
+    (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month))) &&
     tokens.every(k => t._s.includes(k))
   );
   const genreModeRows = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
     (year === 'COLECCION' ? Number(String(t.date || '').slice(0,4)) <= 2022 : (!year || String(t.date || '').slice(0,4) === String(year))) &&
-    (!month || Number(t.month) === Number(month))
+    (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month)))
   );
   const genres = GENRES.slice();
   const remixTypes = REMIX_TYPES.filter(label => genreModeRows.some(t => detectRemixTypes(t).includes(label)));
@@ -423,8 +423,13 @@ ipcMain.on('dl:start', async (_e, id) => {
   catch (e) { send('dl', { id, state: 'error', error: e.message }); }
 });
 ipcMain.on('file:drag', (e, id) => {
-  const t = byId.get(String(id)); if (!t) return;
-  const p = targetFor(t); if (!fs.existsSync(p)) return;
+  // El catálogo principal viene de Dropbox: buscar primero en su índice local.
+  // byId queda como compatibilidad para playlists antiguas de Supabase.
+  const key = String(id);
+  const t = dropboxById.get(key) || byId.get(key);
+  if (!t) return;
+  const p = targetFor(t);
+  if (!fs.existsSync(p)) return;
   e.sender.startDrag({ file: p, icon: nativeImage.createFromPath(path.join(__dirname, 'assets', 'drag.png')) });
 });
 ipcMain.on('app:openFolder', () => shell.openPath(settings.downloadDir));
