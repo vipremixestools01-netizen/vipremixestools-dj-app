@@ -267,7 +267,7 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   let combined = [];
   if (year === 'COLECCION') {
     const historicalYears = (await sharedDropboxYears(media))
-      .filter(value => Number(value) > 0 && Number(value) <= 2022)
+      .filter(value => Number(value) >= 2012 && Number(value) <= 2022)
       .sort((a,b) => Number(b) - Number(a));
     // La colección histórica se carga por lotes para no saturar Dropbox ni congelar la app.
     for (let i = 0; i < historicalYears.length; i += 3) {
@@ -403,13 +403,13 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (!type || editTypeOf(t) === norm(type)) &&
     (!genre || norm(t.genre) === norm(genre)) &&
     (!remixType || detectRemixTypes(t).includes(remixType)) &&
-    (year === 'COLECCION' ? Number(String(t.date || '').slice(0,4)) <= 2022 : (!year || String(t.date || '').slice(0,4) === String(year))) &&
+    (year === 'COLECCION' ? (Number(String(t.date || '').slice(0,4)) >= 2012 && Number(String(t.date || '').slice(0,4)) <= 2022) : (!year || String(t.date || '').slice(0,4) === String(year))) &&
     (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month))) &&
     tokens.every(k => t._s.includes(k))
   );
   const genreModeRows = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
-    (year === 'COLECCION' ? Number(String(t.date || '').slice(0,4)) <= 2022 : (!year || String(t.date || '').slice(0,4) === String(year))) &&
+    (year === 'COLECCION' ? (Number(String(t.date || '').slice(0,4)) >= 2012 && Number(String(t.date || '').slice(0,4)) <= 2022) : (!year || String(t.date || '').slice(0,4) === String(year))) &&
     (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month)))
   );
   const genres = GENRES.slice();
