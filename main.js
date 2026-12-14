@@ -264,9 +264,25 @@ async function sharedDropboxYear(media, year) {
 
 async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   const year = String(yearFilter);
-  if (Number(year) < 2023 || Number(year) > 2027) return [];
-  const combined = await sharedDropboxYear(media, year);
-  send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true, shared: true });
+  let combined = [];
+  if (year === 'COLECCION') {
+    const historicalYears = (await sharedDropboxYears(media))
+      .filter(value => Number(value) > 0 && Number(value) <= 2022)
+      .sort((a,b) => Number(b) - Number(a));
+    // La colección histórica se carga por lotes para no saturar Dropbox ni congelar la app.
+    for (let i = 0; i < historicalYears.length; i += 3) {
+      const batch = historicalYears.slice(i, i + 3);
+      const pages = await Promise.all(batch.map(value => sharedDropboxYear(media, value)));
+      pages.forEach((items, index) => {
+        combined.push(...items);
+        send('catalog:progress', { media, year: 'COLECCION', folders: 0, count: combined.length, complete: i + index + 1 >= historicalYears.length, shared: true });
+      });
+    }
+  } else {
+    if (Number(year) < 2023 || Number(year) > 2027) return [];
+    combined = await sharedDropboxYear(media, year);
+    send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true, shared: true });
+  }
   dropboxCatalog = combined;
   for (const item of combined) dropboxById.set(String(item.id), item);
   dropboxLoadedKey = loadKey;
@@ -276,7 +292,7 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
 async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   const media = mode === 'video' ? 'video' : 'audio';
   if (!yearFilter) {
-    const years = await sharedDropboxYears(media);
+    const years = (await sharedDropboxYears(media)).filter(value => Number(value) >= 2023 && Number(value) <= 2027);
     yearFilter = years[0] || '';
     if (!yearFilter) throw new Error('Todavía no hay años publicados para este catálogo.');
   }
@@ -327,12 +343,14 @@ ipcMain.handle('catalog:play', async (_e, id) => {
 });
 ipcMain.handle('catalog:years', async (_e, mode) => {
   const media = mode === 'video' ? 'video' : 'audio';
-  const years = await sharedDropboxYears(media);
-  return { years, defaultYear: years[0] || '' };
+  const years = (await sharedDropboxYears(media))
+    .filter(value => Number(value) >= 2023 && Number(value) <= 2027)
+    .sort((a,b) => Number(b) - Number(a));
+  return { years, collection: true, defaultYear: years[0] || '' };
 });
 ipcMain.handle('catalog:updates', async (_e, year) => {
   if (!(await isMember())) return { denied: true };
-  const years = await sharedDropboxYears('audio');
+  const years = (await sharedDropboxYears('audio')).filter(value => Number(value) >= 2023 && Number(value) <= 2027).sort((a,b)=>Number(b)-Number(a));
   const selectedYear = String(year || years[0] || '');
   if (!selectedYear) return { years, months: [] };
   // Sesión independiente: consulta el índice compartido sin modificar el catálogo principal.
@@ -348,7 +366,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
   const selectedYear = String(year || '');
   const selectedMonth = Number(month);
-  if (!/^20\d{2}$/.test(selectedYear) || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos.');
+  if (!/^20\d{2}$/.test(selectedYear) || Number(selectedYear) < 2023 || Number(selectedYear) > 2027 || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos entre 2023 y 2027.');
   // No usa ni reemplaza la selección/año que está abierto en el catálogo principal.
   const all = await sharedDropboxYear('audio', selectedYear);
   const list = all.filter(t => Number(t.month) === selectedMonth && !isVideo(t.ext));
@@ -377,7 +395,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   const zip=makeZip(files);
   return {name:'VIPREMIXESTOOLS_UPDATES_'+selectedYear+'_'+String(selectedMonth).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
 });
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, source }) => {
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, month, source }) => {
   const all = await loadDropboxCatalog(year, mode);
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
@@ -385,10 +403,15 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (!type || editTypeOf(t) === norm(type)) &&
     (!genre || norm(t.genre) === norm(genre)) &&
     (!remixType || detectRemixTypes(t).includes(remixType)) &&
-    (!year || String(t.date || '').slice(0,4) === String(year)) &&
+    (year === 'COLECCION' ? Number(String(t.date || '').slice(0,4)) <= 2022 : (!year || String(t.date || '').slice(0,4) === String(year))) &&
+    (!month || Number(t.month) === Number(month)) &&
     tokens.every(k => t._s.includes(k))
   );
-  const genreModeRows = all.filter(t => (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) && (!year || String(t.date || '').slice(0,4) === String(year)));
+  const genreModeRows = all.filter(t =>
+    (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
+    (year === 'COLECCION' ? Number(String(t.date || '').slice(0,4)) <= 2022 : (!year || String(t.date || '').slice(0,4) === String(year))) &&
+    (!month || Number(t.month) === Number(month))
+  );
   const genres = GENRES.slice();
   const remixTypes = REMIX_TYPES.filter(label => genreModeRows.some(t => detectRemixTypes(t).includes(label)));
   const off = Math.max(0, offset | 0);
