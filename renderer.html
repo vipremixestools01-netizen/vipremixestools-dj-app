@@ -189,7 +189,7 @@ function paint(r,d){
   const b=r._btn;b.className='btn';
   if(d.state==='idle'){b.textContent='Descargar';r._busy=false;}
   else if(d.state==='start'||d.state==='progress'){b.classList.add('busy');b.textContent=d.pct!=null?d.pct+'%':'Descargando…';}
-  else if(d.state==='done'){b.classList.add('ok');b.textContent='Descargado';r._it.downloaded=true;r._busy=false;r.classList.add('dl');b.title='Arrastra la fila a tu software DJ';}
+  else if(d.state==='done'){b.classList.add('ok');b.textContent='Descargado';r._it.downloaded=true;r._busy=false;r.classList.add('dl');b.title='Arrastra la canción descargada al escritorio o a tu software DJ';}
   else if(d.state==='error'){b.classList.add('err');b.textContent='Reintentar';b.title=d.error||'';r._busy=false;}
 }
 vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
@@ -237,7 +237,7 @@ async function initCatalogYears(){
   yearSel.innerHTML='<option value="">Año</option>';
   years.forEach(y=>{const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);});
   if(r.collection){const o=document.createElement('option');o.value='COLECCION';o.textContent='Colección';yearSel.appendChild(o);}
-  monthSel.innerHTML='<option value="">Todos los meses</option>'+monthNamesShort.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('');
+  monthSel.innerHTML='<option value="">Todos los meses</option>'+monthNamesShort.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')+'<option value="NONE">Mes no especificado</option>';
   st.year=String(r.defaultYear||years[0]||'');
   st.month='';
   yearSel.value=st.year;
