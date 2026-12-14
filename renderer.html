@@ -101,7 +101,8 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
     <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode hide" id="guestLogin">INICIAR SESIÓN</button><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
       <input id="q" type="search" placeholder="Buscar artista, título, BPM…" autocomplete="off">
-      <select id="year" aria-label="Año" title="Filtrar catálogo por año" style="max-width:78px"><option value="">Año</option></select>
+      <select id="year" aria-label="Año" title="Filtrar catálogo por año" style="max-width:112px"><option value="">Año</option></select>
+      <select id="month" aria-label="Mes" title="Filtrar catálogo por mes" style="max-width:112px"><option value="">Mes</option></select>
       <select id="genre" aria-label="Género"><option value="">Géneros</option></select>
       <select id="remixType" aria-label="Tipo de remix"><option value="">Tipo de remix</option></select>
       <button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
@@ -119,7 +120,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 <script>
 if (/Win/.test(navigator.platform || '')) document.body.classList.add('win');
 const $=id=>document.getElementById(id);
-let st={q:'',type:'',genre:'',remixType:'',year:'',offset:0,total:0,source:'dropbox'};
+let st={q:'',type:'',genre:'',remixType:'',year:'',month:'',offset:0,total:0,source:'dropbox'};
 let searchRequest=0, appendLoading=false;
 const rows=new Map();
 let selectedMode=null, guestMode=false;
@@ -202,7 +203,7 @@ async function load(append){
   if(append&&(appendLoading||st.offset>=st.total))return;
   const request=++searchRequest;
   if(append)appendLoading=true;else appendLoading=false;
-  const query={q:st.q,type:st.type,genre:st.genre,remixType:st.remixType,year:st.year,mode:selectedMode,source:'dropbox',offset:append?st.offset:0};
+  const query={q:st.q,type:st.type,genre:st.genre,remixType:st.remixType,year:st.year,month:st.month,mode:selectedMode,source:'dropbox',offset:append?st.offset:0};
   const r=await vip.search(query).catch(()=>({error:1}));
   // Ignora respuestas antiguas: al cambiar CLEAN/DIRTY o género gana siempre el último filtro elegido.
   if(request!==searchRequest)return;
@@ -221,17 +222,36 @@ async function load(append){
 function reset(){st.offset=0;load(false);}
 $('genre').onchange=()=>{st.genre=$('genre').value;reset();};
 $('remixType').onchange=()=>{st.remixType=$('remixType').value;reset();};
-const yearSel=$('year');
+const yearSel=$('year'),monthSel=$('month');
+const monthNamesShort=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+function updateMonthControl(){
+  const collection=yearSel.value==='COLECCION';
+  monthSel.disabled=collection;
+  monthSel.classList.toggle('hide',collection);
+  if(collection){monthSel.value='';st.month='';}
+}
 async function initCatalogYears(){
   const r=await vip.years(selectedMode);
   if(r.denied){route();return;}
-  const years=r.years||[];
+  const years=(r.years||[]).filter(y=>Number(y)>=2023&&Number(y)<=2027);
   yearSel.innerHTML='<option value="">Año</option>';
   years.forEach(y=>{const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);});
+  if(r.collection){const o=document.createElement('option');o.value='COLECCION';o.textContent='Colección';yearSel.appendChild(o);}
+  monthSel.innerHTML='<option value="">Todos los meses</option>'+monthNamesShort.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('');
   st.year=String(r.defaultYear||years[0]||'');
+  st.month='';
   yearSel.value=st.year;
+  monthSel.value='';
+  updateMonthControl();
 }
-yearSel.onchange=()=>{st.year=yearSel.value;st.genre='';st.remixType='';$('genre').value='';$('remixType').value='';reset();};
+yearSel.onchange=()=>{
+  st.year=yearSel.value;st.month='';
+  monthSel.value='';
+  updateMonthControl();
+  st.genre='';st.remixType='';$('genre').value='';$('remixType').value='';
+  reset();
+};
+monthSel.onchange=()=>{st.month=monthSel.value;reset();};
 let tm;$('q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=$('q').value;reset();},180);});
 $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.clientHeight>l.scrollHeight-200&&st.offset<st.total)load(true);});
 
