@@ -256,7 +256,7 @@ async function sharedDropboxYear(media, year) {
       edit_type: x.edit_type || '',
       type: x.type || '',
       date: itemYear,
-      added: /^\\d{4}-\\d{2}-\\d{2}$/.test(String(x.added || '')) ? String(x.added).slice(0, 10) : '',
+      added: /^\d{4}-\d{2}-\d{2}$/.test(String(x.added || '')) ? String(x.added).slice(0, 10) : '',
       source: 'dropbox',
       _s: norm([x.label, x.name, x.artist, x.remixer, x.genre, x.bpm, x.key, x.musical_key, x.version, filePath, itemYear, x.month].filter(Boolean).join(' '))
     };
