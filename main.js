@@ -416,7 +416,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
   const genres = GENRES.slice();
   const remixTypes = REMIX_TYPES.filter(label => genreModeRows.some(t => detectRemixTypes(t).includes(label)));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres, remixTypes };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), added: t.added || '', video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres, remixTypes };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
