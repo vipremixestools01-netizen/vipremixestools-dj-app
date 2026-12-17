@@ -408,6 +408,13 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month))) &&
     tokens.every(k => t._s.includes(k))
   );
+  // Los remixes más recientes aparecen primero; los que no tienen fecha quedan al final.
+  list = list.map((track, index) => ({ track, index })).sort((a, b) => {
+    const dateA = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(a.track.added || '')) ? String(a.track.added) : '';
+    const dateB = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.track.added || '')) ? String(b.track.added) : '';
+    if (dateA !== dateB) return dateB.localeCompare(dateA);
+    return a.index - b.index;
+  }).map(entry => entry.track);
   const genreModeRows = all.filter(t =>
     (mode === 'video' ? isVideo(t.ext) : mode === 'audio' ? !isVideo(t.ext) : true) &&
     (year === 'COLECCION' ? (Number(String(t.date || '').slice(0,4)) >= 2012 && Number(String(t.date || '').slice(0,4)) <= 2022) : (!year || String(t.date || '').slice(0,4) === String(year))) &&
