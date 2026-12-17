@@ -174,7 +174,7 @@ function row(it){
   const tx=document.createElement('div');tx.className='tx';
   const tt=document.createElement('div');tt.className='tt';tt.textContent=it.label;tt.title=it.label;
   const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
-  if(it.added){const tag=document.createElement('span');tag.className='newDate';const m=String(it.added).match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);if(m){const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];tag.textContent=Number(m[1])<2026?(months[Number(m[2])-1]||''):(Number(m[3])+' '+(months[Number(m[2])-1]||''));}else{tag.textContent=it.added;}tx.append(tag);}
+  if(it.added){const tag=document.createElement('span');tag.className='newDate';const m=String(it.added).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m){const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];tag.textContent=Number(m[1])<2026?(months[Number(m[2])-1]||''):(Number(m[3])+' '+(months[Number(m[2])-1]||''));}else{tag.textContent=it.added;}tx.append(tag);}
   tx.append(tt,sb);
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
   const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video)play.style.display='none';if(guestMode){play.textContent='30s';play.title='Vista previa de 30 segundos';}
