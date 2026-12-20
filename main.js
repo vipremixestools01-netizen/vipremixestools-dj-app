@@ -257,9 +257,9 @@ async function sharedDropboxYear(media, year) {
       type: x.type || '',
       date: itemYear,
       added: (() => {
-        // Dropbox devuelve server_modified en ISO 8601; usarlo como fecha real de subida/modificación.
-        // Se conservan campos alternativos para índices antiguos que solo guardan added.
-        const modified = x.server_modified || x.dropbox_modified || x.client_modified || x.modified || x.added || '';
+        // La app debe respetar la fecha "added" que ya entrega el catálogo compartido de la web.
+        // No usar server_modified/client_modified de Dropbox como fecha visible: pueden ser fechas antiguas.
+        const modified = x.added || '';
         const match = String(modified).match(/^([0-9]{4}-[0-9]{2}-[0-9]{2})/);
         return match ? match[1] : '';
       })(),
