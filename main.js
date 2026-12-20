@@ -188,6 +188,27 @@ function detectRemixTypes(track) {
   if (found.has('Starter Acapella')) found.delete('Acapella');
   return REMIX_TYPES.filter(label => found.has(label));
 }
+// Detecta el mes por el nombre real de la carpeta en Dropbox. Los números de Update
+// (por ejemplo, "Update 02") no deben confundirse con el mes febrero.
+function monthFromPath(value) {
+  const raw = norm(String(value || '').replace(/[_-]+/g, ' '));
+  const names = [
+    [/\\b(?:enero|ene|january|jan)\\b/,1], [/\\b(?:febrero|february|feb)\\b/,2],
+    [/\\b(?:marzo|march|mar)\\b/,3], [/\\b(?:abril|abr|april|apr)\\b/,4],
+    [/\\b(?:mayo|may)\\b/,5], [/\\b(?:junio|june|jun)\\b/,6],
+    [/\\b(?:julio|july|jul)\\b/,7], [/\\b(?:agosto|ago|august|aug)\\b/,8],
+    [/\\b(?:septiembre|setiembre|sept|sep|september)\\b/,9], [/\\b(?:octubre|oct|october)\\b/,10],
+    [/\\b(?:noviembre|nov|november)\\b/,11], [/\\b(?:diciembre|dic|december|dec)\\b/,12]
+  ];
+  for (const [pattern, month] of names) if (pattern.test(raw)) return month;
+  const folders = String(value || '').replace(/\\\\/g, '/').split('/').filter(Boolean);
+  for (const folder of folders) {
+    const part = norm(folder).trim();
+    if (/^(?:update|updates|actualizacion|actualizaciones)\\b/.test(part)) continue;
+    if (/^(0?[1-9]|1[0-2])$/.test(part)) return Number(part);
+  }
+  return 0;
+}
 const genreKey = value => norm(value).replace(/[^a-z0-9]/g, '');
 const genreMap = new Map(GENRES.map(value => [genreKey(value), value]));
 function canonicalGenre(value) { return genreMap.get(genreKey(value)) || ''; }
@@ -246,7 +267,7 @@ async function sharedDropboxYear(media, year) {
       title: x.label || x.name || 'Sin título',
       artist: x.artist || '',
       genre: canonicalGenre(x.genre || ''),
-      month: Number(x.month) || 0,
+      month: monthFromPath(filePath) || (Number(x.month) || 0),
       bpm: x.bpm || '',
       path: filePath,
       ext,
