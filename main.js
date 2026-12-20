@@ -260,7 +260,7 @@ async function sharedDropboxYear(media, year) {
         // Dropbox devuelve server_modified en ISO 8601; usarlo como fecha real de subida/modificación.
         // Se conservan campos alternativos para índices antiguos que solo guardan added.
         const modified = x.server_modified || x.dropbox_modified || x.client_modified || x.modified || x.added || '';
-        const match = String(modified).match(/^(\\d{4}-\\d{2}-\\d{2})/);
+        const match = String(modified).match(/^([0-9]{4}-[0-9]{2}-[0-9]{2})/);
         return match ? match[1] : '';
       })(),
       source: 'dropbox',
