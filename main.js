@@ -256,7 +256,13 @@ async function sharedDropboxYear(media, year) {
       edit_type: x.edit_type || '',
       type: x.type || '',
       date: itemYear,
-      added: /^\d{4}-\d{2}-\d{2}$/.test(String(x.added || '')) ? String(x.added).slice(0, 10) : '',
+      added: (() => {
+        // Dropbox devuelve server_modified en ISO 8601; usarlo como fecha real de subida/modificación.
+        // Se conservan campos alternativos para índices antiguos que solo guardan added.
+        const modified = x.server_modified || x.dropbox_modified || x.client_modified || x.modified || x.added || '';
+        const match = String(modified).match(/^(\\d{4}-\\d{2}-\\d{2})/);
+        return match ? match[1] : '';
+      })(),
       source: 'dropbox',
       _s: norm([x.label, x.name, x.artist, x.remixer, x.genre, x.bpm, x.key, x.musical_key, x.version, filePath, itemYear, x.month].filter(Boolean).join(' '))
     };
@@ -280,7 +286,7 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
       });
     }
   } else {
-    if (Number(year) < 2023 || Number(year) > 2027) return [];
+    if (Number(year) < 2023 || Number(year) > 2030) return [];
     combined = await sharedDropboxYear(media, year);
     send('catalog:progress', { media, year, folders: 0, count: combined.length, complete: true, shared: true });
   }
@@ -293,7 +299,7 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
 async function loadDropboxCatalog(yearFilter = '', mode = 'audio') {
   const media = mode === 'video' ? 'video' : 'audio';
   if (!yearFilter) {
-    const years = (await sharedDropboxYears(media)).filter(value => Number(value) >= 2023 && Number(value) <= 2027);
+    const years = (await sharedDropboxYears(media)).filter(value => Number(value) >= 2023 && Number(value) <= 2030);
     yearFilter = years[0] || '';
     if (!yearFilter) throw new Error('Todavía no hay años publicados para este catálogo.');
   }
@@ -344,14 +350,16 @@ ipcMain.handle('catalog:play', async (_e, id) => {
 });
 ipcMain.handle('catalog:years', async (_e, mode) => {
   const media = mode === 'video' ? 'video' : 'audio';
-  const years = (await sharedDropboxYears(media))
-    .filter(value => Number(value) >= 2023 && Number(value) <= 2027)
+  const publishedYears = (await sharedDropboxYears(media))
+    .filter(value => Number(value) >= 2023 && Number(value) <= 2030)
     .sort((a,b) => Number(b) - Number(a));
-  return { years, collection: true, defaultYear: years[0] || '' };
+  // Mostrar también los años futuros para que queden disponibles al publicar contenido.
+  const years = Array.from({ length: 8 }, (_, i) => String(2030 - i));
+  return { years, collection: true, defaultYear: publishedYears[0] || '' };
 });
 ipcMain.handle('catalog:updates', async (_e, year) => {
   if (!(await isMember())) return { denied: true };
-  const years = (await sharedDropboxYears('audio')).filter(value => Number(value) >= 2023 && Number(value) <= 2027).sort((a,b)=>Number(b)-Number(a));
+  const years = (await sharedDropboxYears('audio')).filter(value => Number(value) >= 2023 && Number(value) <= 2030).sort((a,b)=>Number(b)-Number(a));
   const selectedYear = String(year || years[0] || '');
   if (!selectedYear) return { years, months: [] };
   // Sesión independiente: consulta el índice compartido sin modificar el catálogo principal.
@@ -367,7 +375,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   if (!(await isMember())) throw new Error('Tu membresía no está activa.');
   const selectedYear = String(year || '');
   const selectedMonth = Number(month);
-  if (!/^20\d{2}$/.test(selectedYear) || Number(selectedYear) < 2023 || Number(selectedYear) > 2027 || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos entre 2023 y 2027.');
+  if (!/^20\d{2}$/.test(selectedYear) || Number(selectedYear) < 2023 || Number(selectedYear) > 2030 || !Number.isInteger(selectedMonth) || selectedMonth < 1 || selectedMonth > 12) throw new Error('Selecciona un año y un mes válidos entre 2023 y 2030.');
   // No usa ni reemplaza la selección/año que está abierto en el catálogo principal.
   const all = await sharedDropboxYear('audio', selectedYear);
   const list = all.filter(t => Number(t.month) === selectedMonth && !isVideo(t.ext));
