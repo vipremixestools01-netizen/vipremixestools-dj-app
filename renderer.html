@@ -235,7 +235,7 @@ function updateMonthControl(){
 async function initCatalogYears(){
   const r=await vip.years(selectedMode);
   if(r.denied){route();return;}
-  const years=(r.years||[]).filter(y=>Number(y)>=2023&&Number(y)<=2027);
+  const years=(r.years||[]).filter(y=>Number(y)>=2023&&Number(y)<=2030);
   yearSel.innerHTML='<option value="">Año</option>';
   years.forEach(y=>{const o=document.createElement('option');o.value=String(y);o.textContent=String(y);yearSel.appendChild(o);});
   if(r.collection){const o=document.createElement('option');o.value='COLECCION';o.textContent='Colección';yearSel.appendChild(o);}
