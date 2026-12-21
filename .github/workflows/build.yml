@@ -16,49 +16,67 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - os: windows-2022
             label: Windows x64
             artifact: VIPREMIXESTOOLS-DJ-Windows-x64
             output: VIPREMIXESTOOLS-DJ-Windows-x64.exe
             build_args: --win --x64
-          - os: macos-latest
+          - os: macos-15-intel
             label: macOS Intel
             artifact: VIPREMIXESTOOLS-DJ-macOS-Intel
             output: VIPREMIXESTOOLS-DJ-macOS-Intel.dmg
             build_args: --mac --x64
-          - os: macos-latest
+          - os: macos-15
             label: macOS Apple Silicon
             artifact: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon
             output: VIPREMIXESTOOLS-DJ-macOS-Apple-Silicon.dmg
             build_args: --mac --arm64
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Instalar dependencias
-        run: npm install
-      - name: Validar JavaScript antes de compilar
+      - name: Diagnóstico
         run: |
+          set -euo pipefail
+          echo "Runner: $RUNNER_OS $RUNNER_ARCH"
+          uname -a || true
+          node -v
+          npm -v
+      - name: Instalar dependencias
+        run: |
+          set -euo pipefail
+          npm install
+          npx electron-builder --version
+      - name: Validar JavaScript
+        run: |
+          set -euo pipefail
           node --check main.js
           node --check preload.js
           node -e "const fs=require('fs');const vm=require('vm');const h=fs.readFileSync('renderer.html','utf8');const parts=h.split('<script>').slice(1).map(x=>x.split('</script>')[0]).filter(Boolean);if(!parts.length)throw new Error('No se encontró el JavaScript del renderer');for(const s of parts)new vm.Script(s);console.log('JavaScript del renderer válido');"
       - name: Preparar iconos nativos
         run: |
-          npm install --no-save sharp
+          set -euo pipefail
+          npm install --no-save --no-package-lock sharp
           node scripts/generate-icons.js
       - name: Construir instalador
-        run: npm run dist -- --publish never ${{ matrix.build_args }}
-      - name: Normalizar nombre del paquete
-        shell: bash
         run: |
-          set -e
+          set -euo pipefail
+          npm run dist -- --publish never ${{ matrix.build_args }}
+          ls -la dist
+      - name: Normalizar nombre del paquete
+        run: |
+          set -euo pipefail
           shopt -s nullglob
           files=(dist/*.exe dist/*.dmg)
           if [ "${#files[@]}" -eq 0 ]; then echo "No se generó instalador"; exit 1; fi
           mv "${files[0]}" "dist/${{ matrix.output }}"
+          test -f "dist/${{ matrix.output }}"
       - name: Subir instalador
         uses: actions/upload-artifact@v4
         with:
@@ -68,8 +86,8 @@ jobs:
           retention-days: 30
   release:
     name: Publicar Release
-    if: always() && needs.build.result == 'success'
     needs: build
+    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -81,12 +99,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v2.5.2' }}
         run: |
-          set -e
-          test -n "$(find release-files -type f | head -1)"
+          set -euo pipefail
+          test "$(find release-files -type f | wc -l)" -eq 3
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$TAG" release-files/* --repo "$GITHUB_REPOSITORY" --title "VIPREMIXESTOOLS DJ $TAG" --generate-notes --target "$GITHUB_SHA"
           fi
-# Build release trigger: VIPREMIXESTOOLS DJ 2.5.2
-# Publicación automática: versión 2.5.2
