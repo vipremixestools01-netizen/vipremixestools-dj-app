@@ -38,13 +38,16 @@
       ],
       "icon": "assets/icon.icns",
       "category": "public.app-category.music",
-      "identity": "-"
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "publish": {
       "provider": "github",
       "owner": "vipremixestools01-netizen",
       "repo": "vipremixestools-dj-app",
       "releaseType": "release"
-    }
+    },
+    "afterSign": "scripts/adhoc-sign.js"
   }
 }
