@@ -38,7 +38,7 @@
       ],
       "icon": "assets/icon.icns",
       "category": "public.app-category.music",
-      "identity": null
+      "identity": "-"
     },
     "publish": {
       "provider": "github",
