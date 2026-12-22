@@ -40,7 +40,15 @@ async function refreshYoutubeTrends(items, year, media) {
       if (!response.ok || !Array.isArray(data.matches)) throw new Error(data.error || ('YouTube respondió ' + response.status));
       matches.push(...data.matches);
     }
-    youtubeTrendIds = new Set(matches.map(x => String(x.id)));
+    // Segunda validación en la app: solo aceptar videos publicados dentro
+    // de los últimos tres meses, aunque el servidor devolviera algún dato antiguo.
+    const cutoff = new Date();
+    cutoff.setUTCMonth(cutoff.getUTCMonth() - 3);
+    const recentMatches = matches.filter(match => {
+      const publishedAt = Date.parse(String(match.publishedAt || ''));
+      return Number.isFinite(publishedAt) && publishedAt >= cutoff.getTime();
+    });
+    youtubeTrendIds = new Set(recentMatches.map(x => String(x.id)));
     youtubeTrendYear = '2026';
     send('catalog:trends', { year: '2026', ids: [...youtubeTrendIds] });
   })().catch(error => {
