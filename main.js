@@ -15,48 +15,6 @@ let catalog = null, catalogPromise = null, byId = new Map();
 let dropboxCatalog = null, dropboxPromise = null, dropboxById = new Map(), dropboxLoadedKey = '';
 let lastState = 'out';
 
-// Tendencias de YouTube (mismo servicio seguro que usa la web).
-let youtubeTrendIds = new Set();
-let youtubeTrendYear = '';
-let youtubeTrendPromise = null;
-async function refreshYoutubeTrends(items, year, media) {
-  if (String(year) !== '2026' || media !== 'audio' || !Array.isArray(items) || !items.length) return;
-  if (youtubeTrendYear === '2026' && youtubeTrendIds.size) return;
-  if (youtubeTrendPromise) return youtubeTrendPromise;
-  youtubeTrendPromise = (async () => {
-    const matches = [];
-    for (let offset = 0; offset < items.length; offset += 1500) {
-      const batch = items.slice(offset, offset + 1500).map(t => ({
-        id: String(t.id || '').replace(/^dbx:/, ''),
-        title: String(t.title || '')
-      })).filter(t => t.id && t.title);
-      if (!batch.length) continue;
-      const response = await fetch(CFG.SITE + '/.netlify/functions/youtube-trends', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: batch })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || !Array.isArray(data.matches)) throw new Error(data.error || ('YouTube respondió ' + response.status));
-      matches.push(...data.matches);
-    }
-    // Segunda validación en la app: solo aceptar videos publicados dentro
-    // de los últimos tres meses, aunque el servidor devolviera algún dato antiguo.
-    const cutoff = new Date();
-    cutoff.setUTCMonth(cutoff.getUTCMonth() - 3);
-    const recentMatches = matches.filter(match => {
-      const publishedAt = Date.parse(String(match.publishedAt || ''));
-      return Number.isFinite(publishedAt) && publishedAt >= cutoff.getTime();
-    });
-    youtubeTrendIds = new Set(recentMatches.map(x => String(x.id)));
-    youtubeTrendYear = '2026';
-    send('catalog:trends', { year: '2026', ids: [...youtubeTrendIds] });
-  })().catch(error => {
-    console.warn('[YouTube TENDENCIA]', error && error.message || error);
-  }).finally(() => { youtubeTrendPromise = null; });
-  return youtubeTrendPromise;
-}
-
 
 // ---------- ajustes ----------
 function loadSettings() {
@@ -358,7 +316,7 @@ async function performDropboxCatalogLoad(yearFilter, mode, media, loadKey) {
   for (const item of combined) dropboxById.set(String(item.id), item);
   dropboxLoadedKey = loadKey;
   // La consulta se ejecuta en segundo plano: no retrasa la apertura del catálogo.
-  if (media === 'audio' && year === '2026') refreshYoutubeTrends(combined, year, media);
+  
   return combined;
 }
 
@@ -470,7 +428,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   const zip=makeZip(files);
   return {name:'VIPREMIXESTOOLS_UPDATES_'+selectedYear+'_'+String(selectedMonth).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
 });
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, month, source, trendOnly }) => {
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, month, source }) => {
   const all = await loadDropboxCatalog(year, mode);
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
@@ -480,7 +438,6 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (!remixType || detectRemixTypes(t).includes(remixType)) &&
     (year === 'COLECCION' ? (Number(String(t.date || '').slice(0,4)) >= 2012 && Number(String(t.date || '').slice(0,4)) <= 2022) : (!year || String(t.date || '').slice(0,4) === String(year))) &&
     (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month))) &&
-    (!trendOnly || (String(year) === '2026' && !isVideo(t.ext) && youtubeTrendIds.has(String(t.id).replace(/^dbx:/, '')))) &&
     tokens.every(k => t._s.includes(k))
   );
   // Los remixes más recientes aparecen primero; los que no tienen fecha quedan al final.
@@ -498,7 +455,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
   const genres = GENRES.slice();
   const remixTypes = REMIX_TYPES.filter(label => genreModeRows.some(t => detectRemixTypes(t).includes(label)));
   const off = Math.max(0, offset | 0);
-  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), added: t.added || '', video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)), trending: !isVideo(t.ext) && String(t.date || '').slice(0,4) === '2026' && youtubeTrendIds.has(String(t.id).replace(/^dbx:/, '')) })), offset: off, genres, remixTypes };
+  const out = { total: list.length, items: list.slice(off, off + 80).map(t => ({ id: t.id, label: t.title, sub: [t.genre, t.ext.toUpperCase(), 'Dropbox'].filter(Boolean).join(' · '), added: t.added || '', video: isVideo(t.ext), downloaded: fs.existsSync(targetFor(t)) })), offset: off, genres, remixTypes };
   return out;
 });
 ipcMain.on('dl:start', async (_e, id) => {
