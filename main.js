@@ -462,7 +462,7 @@ ipcMain.handle('catalog:downloadMonthZip', async (_e, year, month) => {
   const zip=makeZip(files);
   return {name:'VIPREMIXESTOOLS_UPDATES_'+selectedYear+'_'+String(selectedMonth).padStart(2,'0')+'.zip',data:zip.toString('base64'),count:files.length};
 });
-ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, month, source }) => {
+ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remixType, year, month, source, trendOnly }) => {
   const all = await loadDropboxCatalog(year, mode);
   const tokens = norm(q).split(/\s+/).filter(Boolean);
   let list = all.filter(t =>
@@ -472,6 +472,7 @@ ipcMain.handle('catalog:search', async (_e, { q, offset, mode, type, genre, remi
     (!remixType || detectRemixTypes(t).includes(remixType)) &&
     (year === 'COLECCION' ? (Number(String(t.date || '').slice(0,4)) >= 2012 && Number(String(t.date || '').slice(0,4)) <= 2022) : (!year || String(t.date || '').slice(0,4) === String(year))) &&
     (!month || (String(month) === 'NONE' ? !Number(t.month) : Number(t.month) === Number(month))) &&
+    (!trendOnly || (String(year) === '2026' && !isVideo(t.ext) && youtubeTrendIds.has(String(t.id).replace(/^dbx:/, '')))) &&
     tokens.every(k => t._s.includes(k))
   );
   // Los remixes más recientes aparecen primero; los que no tienen fecha quedan al final.
