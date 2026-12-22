@@ -28,6 +28,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .tx{flex:1;min-width:0}
 .tt{font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sb{font-size:9.5px;color:#94a3b8;letter-spacing:.4px;text-transform:uppercase;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trendTag{font-size:9px;font-weight:900;letter-spacing:.45px;color:#c51f2c;margin-top:3px}
 .btn{flex:none;border:0;border-radius:99px;padding:8px 13px;font-size:11px;font-weight:700;cursor:pointer;background:#e8eefc;color:#2563eb;min-width:86px}
 .btn:hover{background:#dbe5fb}
 .btn.busy{background:#fef3c7;color:#b45309;cursor:default}
@@ -175,7 +176,9 @@ function row(it){
   const tt=document.createElement('div');tt.className='tt';tt.textContent=it.label;tt.title=it.label;
   const sb=document.createElement('div');sb.className='sb';sb.textContent=it.sub;
   if(it.added){const tag=document.createElement('span');tag.className='newDate';const m=String(it.added).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(m){const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];tag.textContent=Number(m[1])<2026?(months[Number(m[2])-1]||''):(Number(m[3])+' '+(months[Number(m[2])-1]||''));}else{tag.textContent=it.added;}tx.append(tag);}
-  tx.append(tt,sb);
+  tx.append(tt);
+  if(it.trending){const trend=document.createElement('div');trend.className='trendTag';trend.textContent='🔥 TENDENCIA';tx.append(trend);}
+  tx.append(sb);
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
   const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video)play.style.display='none';if(guestMode){play.textContent='30s';play.title='Vista previa de 30 segundos';}
   const b=document.createElement('button');b.className='btn';if(guestMode)b.style.display='none';
@@ -196,6 +199,18 @@ function paint(r,d){
 }
 vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
 vip.on('catalog:progress',d=>{if(d&&d.media&&d.year){$('cnt').textContent='Dropbox '+d.year+' · '+(d.folders||0)+' carpetas · '+(d.count||0)+' archivos';}});
+vip.on('catalog:trends',d=>{
+  if(!d||String(d.year)!=='2026'||!Array.isArray(d.ids))return;
+  const ids=new Set(d.ids.map(String));
+  rows.forEach(card=>{
+    const it=card._it;
+    const match=selectedMode==='audio'&&String(st.year)==='2026'&&ids.has(String(it.id).replace(/^dbx:/,''));
+    let tag=card.querySelector('.trendTag');
+    if(match&&!tag){tag=document.createElement('div');tag.className='trendTag';tag.textContent='🔥 TENDENCIA';card.querySelector('.tx').insertBefore(tag,card.querySelector('.sb'));}
+    else if(!match&&tag)tag.remove();
+    it.trending=!!match;
+  });
+});
 vip.on('auth:changed',()=>route());
 vip.on('focus-search',()=>{if(!$('vMain').classList.contains('hide')){$('q').focus();$('q').select();}});
 
