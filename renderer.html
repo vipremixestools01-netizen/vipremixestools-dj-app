@@ -107,7 +107,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
       <select id="month" aria-label="Mes" title="Filtrar catálogo por mes" style="max-width:112px"><option value="">Mes</option></select>
       <select id="genre" aria-label="Género"><option value="">Géneros</option></select>
       <select id="remixType" aria-label="Tipo de remix"><option value="">Tipo de remix</option></select>
-      <button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button>
+      <button class="kind" id="dirty">DIRTY</button><button class="kind" id="clean">CLEAN</button><button class="kind" id="trendToggle" title="Mostrar solo canciones que están en tendencia">🔥 TENDENCIA</button>
     </div>
     <div id="playlistView" class="hide" style="flex:1;overflow:auto;padding:8px 12px"></div>
     <div id="updatesView" class="hide" style="flex:1;min-height:0;overflow:auto;padding:8px 12px">
@@ -122,7 +122,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 <script>
 if (/Win/.test(navigator.platform || '')) document.body.classList.add('win');
 const $=id=>document.getElementById(id);
-let st={q:'',type:'',genre:'',remixType:'',year:'',month:'',offset:0,total:0,source:'dropbox'};
+let st={q:'',type:'',genre:'',remixType:'',year:'',month:'',trendOnly:false,offset:0,total:0,source:'dropbox'};
 let searchRequest=0, appendLoading=false;
 const rows=new Map();
 let selectedMode=null, guestMode=false;
@@ -201,6 +201,7 @@ vip.on('dl',d=>{const r=rows.get(String(d.id));if(r)paint(r,d);});
 vip.on('catalog:progress',d=>{if(d&&d.media&&d.year){$('cnt').textContent='Dropbox '+d.year+' · '+(d.folders||0)+' carpetas · '+(d.count||0)+' archivos';}});
 vip.on('catalog:trends',d=>{
   if(!d||String(d.year)!=='2026'||!Array.isArray(d.ids))return;
+  if(st.trendOnly){reset();return;}
   const ids=new Set(d.ids.map(String));
   rows.forEach(card=>{
     const it=card._it;
@@ -216,11 +217,24 @@ vip.on('focus-search',()=>{if(!$('vMain').classList.contains('hide')){$('q').foc
 
 function setType(type){st.type=type;$('dirty').classList.toggle('on',type==='dirty');$('clean').classList.toggle('on',type==='clean');}
 $('dirty').onclick=()=>{setType(st.type==='dirty'?'':'dirty');reset();};$('clean').onclick=()=>{setType(st.type==='clean'?'':'clean');reset();};
+function setTrendOnly(value){
+  st.trendOnly=!!value;
+  $('trendToggle').classList.toggle('on',st.trendOnly);
+  $('trendToggle').setAttribute('aria-pressed',st.trendOnly?'true':'false');
+}
+$('trendToggle').onclick=()=>{
+  if(selectedMode!=='audio')return;
+  const next=!st.trendOnly;
+  if(next&&st.year!=='2026'){
+    st.year='2026';yearSel.value='2026';st.month='';monthSel.value='';
+  }
+  setTrendOnly(next);reset();
+};
 async function load(append){
   if(append&&(appendLoading||st.offset>=st.total))return;
   const request=++searchRequest;
   if(append)appendLoading=true;else appendLoading=false;
-  const query={q:st.q,type:st.type,genre:st.genre,remixType:st.remixType,year:st.year,month:st.month,mode:selectedMode,source:'dropbox',offset:append?st.offset:0};
+  const query={q:st.q,type:st.type,genre:st.genre,remixType:st.remixType,year:st.year,month:st.month,mode:selectedMode,source:'dropbox',trendOnly:st.trendOnly,offset:append?st.offset:0};
   const r=await vip.search(query).catch(()=>({error:1}));
   // Ignora respuestas antiguas: al cambiar CLEAN/DIRTY o género gana siempre el último filtro elegido.
   if(request!==searchRequest)return;
@@ -263,6 +277,7 @@ async function initCatalogYears(){
 }
 yearSel.onchange=()=>{
   st.year=yearSel.value;st.month='';
+  if(st.trendOnly&&st.year!=='2026')setTrendOnly(false);
   monthSel.value='';
   updateMonthControl();
   st.genre='';st.remixType='';$('genre').value='';$('remixType').value='';
