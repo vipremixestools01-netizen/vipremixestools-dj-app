@@ -51,6 +51,10 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
 .playerDock{margin:0 12px 8px;padding:9px 11px;background:#fff;border:1px solid #dbe3ef;border-radius:14px;display:flex;flex-direction:column;align-items:stretch;gap:6px;min-height:70px}
 .playerMeta{min-width:0;flex:1}.playerTitle{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.playerSub{font-size:9px;color:#94a3b8;margin-top:3px}
 .playerAudio{display:block;width:100%;height:36px;min-width:0}
+.videoOverlay{position:fixed;inset:0;background:#020617dd;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px}
+.videoWindow{width:min(900px,96vw);max-height:92vh;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:12px;box-shadow:0 20px 70px #000b;color:#fff;display:flex;flex-direction:column;gap:10px}
+.videoTop{display:flex;align-items:center;gap:10px}.videoTop strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.videoClose{border:0;border-radius:9px;padding:8px 12px;background:#dc2626;color:#fff;font-weight:800;cursor:pointer}
+.videoScreen{width:100%;max-height:75vh;background:#000;border-radius:10px;aspect-ratio:16/9}
 .updateBar{display:flex;gap:7px;align-items:center;padding:8px 12px}.updateBar select{min-width:0;flex:1;border:1px solid #dbe3ef;border-radius:9px;padding:8px;background:#fff;color:#475569;font-size:11px}
 .updateMonth{display:flex;align-items:center;gap:9px;background:#fff;border-radius:13px;padding:10px 12px;margin:0 0 8px;box-shadow:0 1px 3px #0f172a12}.updateMonth .tx{flex:1;min-width:0}.updateMonth button{border:0;border-radius:99px;padding:8px 11px;background:#2563eb;color:#fff;font-size:10px;font-weight:800;white-space:nowrap}
 .modeTag{font-size:10px;font-weight:800;color:#fff;background:#1e40af;border-radius:99px;padding:5px 9px}
@@ -98,6 +102,7 @@ body{background:#0b1220;font:13px/1.3 -apple-system,Segoe UI,system-ui,sans-seri
   </div>
 
   <!-- App -->
+  <div id="videoOverlay" class="videoOverlay hide"><div class="videoWindow"><div class="videoTop"><strong id="videoTitle">Reproduciendo video</strong><button id="videoClose" class="videoClose">Cerrar ✕</button></div><video id="videoPlayer" class="videoScreen" controls playsinline preload="metadata"></video></div></div>
   <div id="vMain" class="hide" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="head"><div class="logo"><b>VIP</b><em>REMIXESTOOLS</em><small>DJ</small></div><span class="modeTag" id="mainMode">AUDIO</span><span class="chip" id="cnt">…</span><span class="sp"></span><button class="switchMode hide" id="guestLogin">INICIAR SESIÓN</button><button class="switchMode" id="mainBack">CAMBIAR</button><button class="pin" id="pin" title="Mantener siempre visible">📌</button></div>
     <div class="tools">
@@ -178,10 +183,10 @@ function row(it){
   tx.append(tt);
   tx.append(sb);
   const actions=document.createElement('div');actions.style.cssText='display:flex;gap:5px;align-items:center;flex:none';
-  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video)play.style.display='none';if(guestMode){play.textContent='30s';play.title='Vista previa de 30 segundos';}
+  const play=document.createElement('button');play.className='btn';play.style.minWidth='38px';play.style.padding='8px 9px';play.textContent='▶';play.title='Reproducir';if(it.video&&selectedMode!=='video')play.style.display='none';if(guestMode){play.textContent='30s';play.title='Vista previa de 30 segundos';}
   const b=document.createElement('button');b.className='btn';if(guestMode)b.style.display='none';
   actions.append(play,b);r.append(ic,tx,actions);
-  play.onclick=()=>playTrack(r._it.id);
+  play.onclick=()=>playTrack(r._it.id,r._it.video);
   r._it=it;r._btn=b;paint(r,it.downloaded?{state:'done'}:{state:'idle'});
   r.draggable=!!it.downloaded;
   r.addEventListener('dragstart',e=>{if(!r._it.downloaded){e.preventDefault();return;}e.preventDefault();if(e.dataTransfer)e.dataTransfer.effectAllowed='copy';vip.drag(r._it.id);});
@@ -260,12 +265,22 @@ $('list').addEventListener('scroll',e=>{const l=e.target;if(l.scrollTop+l.client
 
 
 
-// ---- Reproductor de audio (sin onda visual) ----
+// ---- Reproductores separados de audio y video ----
 let activeTrackId=null;
-const audio=$('audioPlayer');
-async function playTrack(id){
+const audio=$('audioPlayer'), video=$('videoPlayer');
+async function playTrack(id,isVideo=false){
   try{
+    if(isVideo){
+      if(guestMode)throw new Error('Inicia sesión para reproducir videos.');
+      if(activeTrackId===String(id)&&video.src){if(video.paused)await video.play();else video.pause();return;}
+      audio.pause();video.pause();video.removeAttribute('src');video.load();activeTrackId=null;
+      const r=await vip.play(id);
+      if(!r||!r.url)throw new Error('Dropbox no entregó el enlace del video.');
+      activeTrackId=String(id);$('videoTitle').textContent=r.title||'Video remix';
+      video.src=r.url;$('videoOverlay').classList.remove('hide');await video.play();return;
+    }
     if(activeTrackId===String(id)&&audio.src){if(audio.paused){if(guestMode&&audio.currentTime>=30)audio.currentTime=0;await audio.play();}else audio.pause();return;}
+    video.pause();$('videoOverlay').classList.add('hide');
     audio.pause();audio.removeAttribute('src');audio.load();activeTrackId=null;
     const r=guestMode?await vip.preview(id):await vip.play(id);
     if(!r||!r.url)throw new Error('Dropbox no entregó el enlace de reproducción.');
@@ -274,8 +289,12 @@ async function playTrack(id){
     $('playerSub').textContent='Dropbox · '+(r.genre||'Audio');
     $('playerDock').classList.remove('hide');
     await audio.play();
-  }catch(e){activeTrackId=null;alert('No se pudo reproducir desde Dropbox: '+(e.message||e));}
+  }catch(e){activeTrackId=null;alert('No se pudo reproducir: '+(e.message||e));}
 }
+function closeVideo(){video.pause();video.removeAttribute('src');video.load();$('videoOverlay').classList.add('hide');activeTrackId=null;}
+$('videoClose').onclick=closeVideo;
+$('videoOverlay').addEventListener('click',e=>{if(e.target===$('videoOverlay'))closeVideo();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('videoOverlay').classList.contains('hide'))closeVideo();});
 audio.addEventListener('timeupdate',()=>{if(guestMode&&audio.currentTime>=30){audio.pause();audio.currentTime=30;$('playerSub').textContent='Vista previa finalizada · Inicia sesión para escuchar completa';}});
 audio.addEventListener('seeking',()=>{if(guestMode&&audio.currentTime>30)audio.currentTime=30;});
 audio.addEventListener('error',()=>{
