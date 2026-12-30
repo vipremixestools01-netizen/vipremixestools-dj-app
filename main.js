@@ -117,7 +117,7 @@ async function downloadUrl(t, filename) {
     const r = await fetch(CFG.SITE + '/.netlify/functions/dropbox-catalog', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token },
-      body: JSON.stringify({ action: 'link', path: normalizedPath, filename: filename || undefined })
+      body: JSON.stringify({ action: 'link', path: normalizedPath, dropbox_id: String(t.id || '').replace(/^dbx:/, ''), filename: filename || undefined })
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.url) throw new Error(j.error || ('Dropbox respondió ' + r.status));
